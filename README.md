@@ -18,3 +18,4 @@ Each topic is organized into a separate Git branch.
 | ---------- | ---------------------------------------------------------------------------------------- |
 | `lesson-3` | Linux Administration — Bash script to install Docker, Docker Compose, Python, and Django |
 | `lesson-4` | Docker — Dockerized Django + PostgreSQL + Nginx with Docker Compose                      |
+| `lesson-5` | Terraform — AWS infrastructure with S3 backend, VPC, and ECR using Terraform modules     |
