@@ -1,6 +1,8 @@
 # Environment
 .env
 
+.DS_Store
+
 # Python
 __pycache__/
 *.py[cod]
@@ -12,3 +14,14 @@ django/db.sqlite3
 # Virtual env
 venv/
 .venv/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfvars
+crash.log
+override.tf
+override.tf.json
+*.tfstate.*
+*.tfplan

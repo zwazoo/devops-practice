@@ -1,21 +1,90 @@
-# DevOps Lab
+# Lesson 5 — Terraform AWS Infrastructure
 
-A collection of practical DevOps scripts, configurations, and automation tools.
+Terraform-конфігурація для розгортання базової інфраструктури AWS: S3-бекенд для стейтів, мережа VPC та реєстр образів ECR.
 
-## Topics
+## Структура проєкту
 
-- Linux administration
-- Bash scripting
-- Docker and containerization
-- CI/CD pipelines
-- Infrastructure automation
+```
+.
+├── main.tf          # Провайдер AWS та підключення модулів
+├── backend.tf       # S3-бекенд для зберігання стейтів
+├── outputs.tf       # Зведені виходи з усіх модулів
+└── modules/
+    ├── s3-backend/  # S3-бакет + DynamoDB для блокування стейтів
+    ├── vpc/         # VPC, підмережі, IGW, NAT Gateway, Route Tables
+    └── ecr/         # Elastic Container Registry
+```
 
-Each topic is organized into a separate Git branch.
+## Модулі
 
-## Branches
+### `s3-backend`
 
-| Branch     | Topic                                                                                    |
-| ---------- | ---------------------------------------------------------------------------------------- |
-| `lesson-3` | Linux Administration — Bash script to install Docker, Docker Compose, Python, and Django |
-| `lesson-4` | Docker — Dockerized Django + PostgreSQL + Nginx with Docker Compose                      |
-| `lesson-5` | Terraform — AWS infrastructure with S3 backend, VPC, and ECR using Terraform modules     |
+Створює S3-бакет для зберігання Terraform state-файлів та таблицю DynamoDB для запобігання одночасних змін (state locking).
+
+| Ресурс               | Опис                                        |
+| -------------------- | ------------------------------------------- |
+| `aws_s3_bucket`      | Бакет з версіюванням та AES-256 шифруванням |
+| `aws_dynamodb_table` | Таблиця з hash key `LockID` для блокування  |
+
+### `vpc`
+
+Мережева інфраструктура з повним розподілом на публічні та приватні підмережі.
+
+| Ресурс                 | Опис                                                        |
+| ---------------------- | ----------------------------------------------------------- |
+| `aws_vpc`              | VPC з CIDR `10.0.0.0/16`, DNS увімкнено                     |
+| `aws_subnet` (public)  | 3 публічні підмережі в 3 зонах доступності                  |
+| `aws_subnet` (private) | 3 приватні підмережі в 3 зонах доступності                  |
+| `aws_internet_gateway` | Вихід у інтернет для публічних підмереж                     |
+| `aws_nat_gateway`      | Вихід у інтернет для приватних підмереж (однобічний)        |
+| `aws_route_table`      | Окремі таблиці маршрутів для публічних і приватних підмереж |
+
+### `ecr`
+
+Elastic Container Registry для зберігання Docker-образів.
+
+| Ресурс                      | Опис                                             |
+| --------------------------- | ------------------------------------------------ |
+| `aws_ecr_repository`        | Репозиторій із автоматичним скануванням образів  |
+| `aws_ecr_repository_policy` | Дозволяє поточному AWS-акаунту push/pull образів |
+
+## Передумови
+
+- [Terraform](https://developer.hashicorp.com/terraform/install) >= 1.0
+- AWS CLI налаштований (`aws configure`)
+- IAM-користувач з правами на S3, DynamoDB, VPC, ECR
+
+## Перший запуск
+
+При першому розгортанні S3-бакет і DynamoDB ще не існують, тому бекенд ініціалізується локально.
+
+1. Закоментувати вміст `backend.tf`
+2. Створити бекенд-ресурси:
+   ```bash
+   terraform init
+   terraform apply -target=module.s3_backend
+   ```
+3. Розкоментувати `backend.tf` і мігрувати стейт у S3:
+   ```bash
+   terraform init -migrate-state
+   ```
+4. Розгорнути решту інфраструктури:
+   ```bash
+   terraform apply
+   ```
+
+## Команди
+
+```bash
+# Ініціалізація (після першого запуску)
+terraform init
+
+# Перегляд плану змін
+terraform plan
+
+# Застосування змін
+terraform apply
+
+# Видалення всіх ресурсів
+terraform destroy
+```
