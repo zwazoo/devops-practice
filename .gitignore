@@ -2,6 +2,7 @@
 .env
 
 .DS_Store
+aws-corporate-account-manual.md
 
 # Python
 __pycache__/

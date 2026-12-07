@@ -51,8 +51,8 @@ Elastic Container Registry для зберігання Docker-образів.
 ## Передумови
 
 - [Terraform](https://developer.hashicorp.com/terraform/install) >= 1.0
-- AWS CLI налаштований (`aws configure`)
-- IAM-користувач з правами на S3, DynamoDB, VPC, ECR
+- Доступ до AWS із правами на S3, DynamoDB, VPC, ECR
+- Регіон розгортання: **us-east-1** (N. Virginia)
 
 ## Перший запуск
 
