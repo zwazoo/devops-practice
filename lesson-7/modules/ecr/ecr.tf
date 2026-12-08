@@ -10,7 +10,7 @@ resource "aws_ecr_repository" "this" {
 
   tags = {
     Name        = var.ecr_name
-    Environment = "lesson-5"
+    Environment = "devops-lab"
   }
 }
 
