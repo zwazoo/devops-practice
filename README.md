@@ -76,15 +76,24 @@ Elastic Container Registry для зберігання Docker-образів.
 ## Команди
 
 ```bash
-# Ініціалізація (після першого запуску)
-terraform init
-
-# Перегляд плану змін
-terraform plan
-
-# Застосування змін
-terraform apply
-
-# Видалення всіх ресурсів
-terraform destroy
+terraform init    # ініціалізація
+terraform plan    # перегляд змін
+terraform apply   # застосування
 ```
+
+## Видалення інфраструктури
+
+NAT Gateway та Elastic IP тарифікуються погодинно — видаляйте їх одразу після перевірки.
+
+Пряме `terraform destroy` не спрацює коректно: Terraform зберігає стейт у тому самому S3-бакеті, який намагається видалити, а AWS не видаляє непорожній бакет з версіями. Правильний порядок:
+
+1. Видалити VPC і ECR, залишивши бекенд:
+   ```bash
+   terraform destroy -target=module.vpc -target=module.ecr
+   ```
+2. Мігрувати стейт назад у локальний файл (закоментувати `backend.tf` → `terraform init -migrate-state`).
+3. Вручну очистити всі версії об'єктів у S3-бакеті.
+4. Видалити решту:
+   ```bash
+   terraform destroy
+   ```
