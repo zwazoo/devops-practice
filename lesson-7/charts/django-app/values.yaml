@@ -1,0 +1,41 @@
+replicaCount: 1
+
+image:
+  repository: your-registry/your-django-image
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: LoadBalancer
+  port: 8000
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+ingress:
+  enabled: false
+
+# Non-sensitive environment variables — stored in ConfigMap
+config:
+  POSTGRES_HOST: db
+  POSTGRES_PORT: 5432
+  POSTGRES_DB: django_db
+
+# Name of a pre-existing Kubernetes Secret with database credentials.
+# Create it before helm install:
+#   kubectl create secret generic <name> \
+#     --from-literal=POSTGRES_USER=... \
+#     --from-literal=POSTGRES_PASSWORD=...
+existingSecret: django-secret
+

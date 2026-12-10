@@ -13,14 +13,14 @@ provider "aws" {
   region = "us-east-1"
 }
 
-# Підключаємо модуль S3 та DynamoDB для зберігання стейтів
+# S3 bucket and DynamoDB table for storing Terraform state
 module "s3_backend" {
   source      = "./modules/s3-backend"
   bucket_name = "terraform-state-llytvynova"
   table_name  = "terraform-locks"
 }
 
-# Підключаємо модуль VPC
+# VPC module
 module "vpc" {
   source             = "./modules/vpc"
   vpc_cidr_block     = "10.0.0.0/16"
@@ -30,9 +30,17 @@ module "vpc" {
   vpc_name           = "devops-lab"
 }
 
-# Підключаємо модуль ECR
+# ECR module
 module "ecr" {
   source       = "./modules/ecr"
   ecr_name     = "django-app"
   scan_on_push = true
+}
+
+# EKS module — deployed into the existing VPC
+module "eks" {
+  source             = "./modules/eks"
+  cluster_name       = "devops-lab-eks"
+  public_subnet_ids  = module.vpc.public_subnet_ids
+  private_subnet_ids = module.vpc.private_subnet_ids
 }

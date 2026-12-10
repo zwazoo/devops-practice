@@ -1,10 +1,10 @@
 variable "ecr_name" {
-  description = "Назва ECR-репозиторію"
+  description = "Name of the ECR repository"
   type        = string
 }
 
 variable "scan_on_push" {
-  description = "Вмикає автоматичне сканування образів при завантаженні"
+  description = "Enable automatic image scanning on push"
   type        = bool
   default     = true
 }

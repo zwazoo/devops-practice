@@ -1,4 +1,4 @@
-# ── Публічні підмережі ──────────────────────────────────────────────────────
+# Public subnets
 
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.main.id
@@ -20,7 +20,7 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public.id
 }
 
-# ── Приватні підмережі ───────────────────────────────────────────────────────
+# Private subnets
 
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.main.id
@@ -30,7 +30,7 @@ resource "aws_route_table" "private" {
   }
 }
 
-# Трафік з приватних підмереж виходить через NAT Gateway
+# Route private subnet traffic through NAT Gateway
 resource "aws_route" "private_nat" {
   route_table_id         = aws_route_table.private.id
   destination_cidr_block = "0.0.0.0/0"

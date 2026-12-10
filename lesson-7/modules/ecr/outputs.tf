@@ -1,9 +1,9 @@
 output "repository_url" {
-  description = "URL ECR-репозиторію для docker push/pull"
+  description = "ECR repository URL for docker push/pull"
   value       = aws_ecr_repository.this.repository_url
 }
 
 output "repository_name" {
-  description = "Назва ECR-репозиторію"
+  description = "Name of the ECR repository"
   value       = aws_ecr_repository.this.name
 }

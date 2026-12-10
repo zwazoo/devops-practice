@@ -1,6 +1,7 @@
 # Environment
 .env
 
+.vscode/
 .DS_Store
 aws-corporate-account-manual.md
 

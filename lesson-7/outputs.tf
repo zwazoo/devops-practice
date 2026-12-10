@@ -1,35 +1,52 @@
-# ── S3 Backend ───────────────────────────────────────────────────────────────
+# S3 Backend
 
 output "s3_bucket_url" {
-  description = "URL S3-бакета для зберігання стейтів"
+  description = "URL of the S3 bucket for Terraform state"
   value       = module.s3_backend.s3_bucket_url
 }
 
 output "dynamodb_table_name" {
-  description = "Назва таблиці DynamoDB для блокування стейтів"
+  description = "Name of the DynamoDB table for state locking"
   value       = module.s3_backend.dynamodb_table_name
 }
 
-# ── VPC ──────────────────────────────────────────────────────────────────────
+# VPC
 
 output "vpc_id" {
-  description = "ID створеної VPC"
+  description = "ID of the created VPC"
   value       = module.vpc.vpc_id
 }
 
 output "public_subnet_ids" {
-  description = "Список ID публічних підмереж"
+  description = "List of public subnet IDs"
   value       = module.vpc.public_subnet_ids
 }
 
 output "private_subnet_ids" {
-  description = "Список ID приватних підмереж"
+  description = "List of private subnet IDs"
   value       = module.vpc.private_subnet_ids
 }
 
-# ── ECR ──────────────────────────────────────────────────────────────────────
+# ECR
 
 output "ecr_repository_url" {
-  description = "URL ECR-репозиторію для docker push/pull"
+  description = "ECR repository URL for docker push/pull"
   value       = module.ecr.repository_url
+}
+
+# EKS
+
+output "eks_cluster_name" {
+  description = "Name of the EKS cluster"
+  value       = module.eks.cluster_name
+}
+
+output "eks_cluster_endpoint" {
+  description = "API endpoint of the EKS cluster"
+  value       = module.eks.cluster_endpoint
+}
+
+output "kubeconfig_command" {
+  description = "Command to configure kubectl"
+  value       = "aws eks update-kubeconfig --region us-east-1 --name ${module.eks.cluster_name}"
 }

@@ -1,4 +1,4 @@
-# Створюємо S3-бакет
+# S3 bucket for Terraform state
 resource "aws_s3_bucket" "terraform_state" {
   bucket = var.bucket_name
 
@@ -8,7 +8,7 @@ resource "aws_s3_bucket" "terraform_state" {
   }
 }
 
-# Налаштовуємо версіонування для S3-бакета
+# Enable versioning
 resource "aws_s3_bucket_versioning" "terraform_state_versioning" {
   bucket = aws_s3_bucket.terraform_state.id
 
@@ -17,7 +17,7 @@ resource "aws_s3_bucket_versioning" "terraform_state_versioning" {
   }
 }
 
-# Встановлюємо контроль власності для S3-бакета
+# Enforce bucket owner for all objects
 resource "aws_s3_bucket_ownership_controls" "terraform_state_ownership" {
   bucket = aws_s3_bucket.terraform_state.id
   rule {
@@ -25,7 +25,7 @@ resource "aws_s3_bucket_ownership_controls" "terraform_state_ownership" {
   }
 }
 
-# Шифруємо вміст бакета на стороні сервера (AES-256)
+# Server-side encryption (AES-256)
 resource "aws_s3_bucket_server_side_encryption_configuration" "terraform_state_encryption" {
   bucket = aws_s3_bucket.terraform_state.id
 
@@ -36,7 +36,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "terraform_state_e
   }
 }
 
-# Блокуємо публічний доступ до бакета
+# Block all public access
 resource "aws_s3_bucket_public_access_block" "terraform_state_public_access" {
   bucket                  = aws_s3_bucket.terraform_state.id
   block_public_acls       = true
