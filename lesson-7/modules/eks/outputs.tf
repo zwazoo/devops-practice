@@ -20,5 +20,5 @@ output "cluster_security_group_id" {
 
 output "node_role_arn" {
   description = "ARN of the IAM role used by worker nodes"
-  value       = aws_iam_role.node.arn
+  value       = var.node_role_arn
 }

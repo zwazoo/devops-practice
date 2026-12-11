@@ -44,15 +44,14 @@ variable "max_size" {
   default     = 3
 }
 
-# Prefix and boundary are required by the corporate account for IAM roles.
-variable "role_prefix" {
-  description = "Required prefix for IAM role names"
+# IAM roles must be created manually in the AWS Console with the focc- prefix
+# and the required permissions boundary before running terraform apply.
+variable "cluster_role_arn" {
+  description = "ARN of the pre-created IAM role for the EKS control plane (focc-eks-cluster-role)"
   type        = string
-  default     = "focc-"
 }
 
-variable "permissions_boundary" {
-  description = "Name of the policy used as permissions boundary for IAM roles"
+variable "node_role_arn" {
+  description = "ARN of the pre-created IAM role for worker nodes (focc-eks-node-role)"
   type        = string
-  default     = "Foundations-of-Cloud-Computing-lab-scope"
 }
