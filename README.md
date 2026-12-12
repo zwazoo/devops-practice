@@ -5,7 +5,7 @@ Infrastructure and deployment of a Django application on Kubernetes (Amazon EKS)
 ## Structure
 
 ```
-.
+lesson-7/
 ├── main.tf          # AWS provider and module definitions
 ├── backend.tf       # S3 backend + DynamoDB for state storage
 ├── outputs.tf       # Aggregated outputs from all modules
@@ -13,7 +13,7 @@ Infrastructure and deployment of a Django application on Kubernetes (Amazon EKS)
 │   ├── s3-backend/  # S3 bucket + DynamoDB for state locking
 │   ├── vpc/         # VPC, subnets, IGW, NAT Gateway, Route Tables
 │   ├── ecr/         # Elastic Container Registry
-│   └── eks/         # EKS cluster, IAM roles, node group
+│   └── eks/         # EKS cluster + managed node group
 └── charts/
     └── django-app/  # Helm chart (Deployment, Service, ConfigMap, HPA)
 ```
@@ -25,19 +25,26 @@ Infrastructure and deployment of a Django application on Kubernetes (Amazon EKS)
 | `s3-backend` | S3 bucket for state files + DynamoDB for state locking              |
 | `vpc`        | VPC `10.0.0.0/16`, public/private subnets, IGW, NAT Gateway, routes |
 | `ecr`        | Container registry with image scanning on push                      |
-| `eks`        | Kubernetes cluster, IAM roles, managed node group                   |
+| `eks`        | Kubernetes cluster + managed node group (reads pre-created IAM roles via data sources) |
 
 ### `eks`
 
-| Resource                 | Description                                              |
-| ------------------------ | -------------------------------------------------------- |
-| `aws_iam_role` (cluster) | Control plane role with `AmazonEKSClusterPolicy`         |
-| `aws_iam_role` (node)    | Node role: Worker + CNI + ECR read-only                  |
-| `aws_eks_cluster`        | Cluster spanning public and private subnets              |
-| `aws_eks_node_group`     | Managed node group in private subnets                    |
-| `aws_ec2_tag`            | Subnet tags required for automatic LoadBalancer creation |
+| Resource             | Description                                              |
+| -------------------- | -------------------------------------------------------- |
+| `aws_eks_cluster`    | Cluster spanning public and private subnets              |
+| `aws_eks_node_group` | Managed node group in private subnets                    |
+| `aws_ec2_tag`        | Subnet tags required for automatic LoadBalancer creation |
 
-IAM roles are created with the `focc-` prefix and a permissions boundary — required by the corporate account policy (otherwise `AccessDenied`). Configurable via `role_prefix` and `permissions_boundary` variables.
+IAM roles are **not created by Terraform** — they must be created manually in the AWS Console before running `terraform apply` (the corporate account policy denies `iam:CreateRole`). Terraform reads their ARNs via `data "aws_iam_role"`.
+
+Required policies per role:
+
+| Role | Attached AWS Managed Policies |
+| ---- | ----------------------------- |
+| `focc-eks-cluster-role-devops-lab` (trust: `eks.amazonaws.com`) | `AmazonEKSClusterPolicy` |
+| `focc-eks-node-role-devops-lab` (trust: `ec2.amazonaws.com`) | `AmazonEKSWorkerNodePolicy`, `AmazonEKS_CNI_Policy`, `AmazonEC2ContainerRegistryReadOnly` |
+
+Both roles require the `Foundations-of-Cloud-Computing-lab-scope` permissions boundary.
 
 ## Helm Chart `charts/django-app`
 
@@ -109,22 +116,34 @@ kubectl get nodes
 
 ### 3. Push Django image to ECR
 
+The Dockerfile is located in the `lesson-4` branch of this repository. Check it out separately or copy the `Dockerfile` and application source to a local directory before building.
+
 ```bash
 ECR_URL=$(terraform output -raw ecr_repository_url)
 aws ecr get-login-password --region us-east-1 \
   | docker login --username AWS --password-stdin "${ECR_URL%/*}"
 
-docker build -t django-app ./django
+# Run from the directory that contains the Dockerfile (e.g. lesson-4 checkout)
+docker build -t django-app .
 docker tag django-app:latest "$ECR_URL:latest"
 docker push "$ECR_URL:latest"
 ```
 
-Update `charts/django-app/values.yaml` → `image.repository` with `$ECR_URL`.
+### 4. Create Kubernetes Secret
 
-### 4. Deploy
+The chart expects a Secret named `django-secret` with database credentials. Create it before deploying:
 
 ```bash
-helm upgrade --install my-django ./charts/django-app
+kubectl create secret generic django-secret \
+  --from-literal=POSTGRES_USER=django_user \
+  --from-literal=POSTGRES_PASSWORD=<your-password>
+```
+
+### 5. Deploy
+
+```bash
+helm upgrade --install my-django ./charts/django-app \
+  --set image.repository="$ECR_URL"
 
 kubectl get deployment,svc,configmap,hpa
 kubectl get svc my-django-django -o wide   # EXTERNAL-IP is the LoadBalancer address

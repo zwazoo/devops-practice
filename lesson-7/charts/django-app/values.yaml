@@ -1,7 +1,9 @@
 replicaCount: 1
 
 image:
-  repository: your-registry/your-django-image
+  # Pass the real ECR URL at deploy time:
+  #   helm upgrade --install my-django ./charts/django-app --set image.repository=<ECR_URL>
+  repository: ""
   tag: latest
   pullPolicy: IfNotPresent
 
