@@ -1,0 +1,105 @@
+pipeline {
+  agent {
+    kubernetes {
+      yaml """
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    some-label: jenkins-kaniko
+spec:
+  serviceAccountName: jenkins-sa
+  containers:
+    - name: kaniko
+      image: gcr.io/kaniko-project/executor:v1.16.0-debug
+      imagePullPolicy: Always
+      command:
+        - sleep
+      args:
+        - 99d
+    - name: git
+      image: alpine/git
+      command:
+        - sleep
+      args:
+        - 99d
+    - name: aws-cli
+      image: amazon/aws-cli:2.17.0
+      command:
+        - sleep
+      args:
+        - 99d
+"""
+    }
+  }
+
+  environment {
+    AWS_REGION   = "us-east-1"
+    IMAGE_NAME   = "app"
+    IMAGE_TAG    = "v1.0.${BUILD_NUMBER}"
+
+    INFRA_BRANCH = "lesson-8-9"
+    CHART_PATH   = "Progect/charts/django-app"
+
+    COMMIT_EMAIL = "jenkins@localhost"
+    COMMIT_NAME  = "jenkins"
+  }
+
+  stages {
+    stage('Resolve ECR Registry') {
+      steps {
+        container('aws-cli') {
+          script {
+            def accountId = sh(
+              script: 'aws sts get-caller-identity --query Account --output text',
+              returnStdout: true
+            ).trim()
+            env.ECR_REGISTRY = "${accountId}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+          }
+        }
+      }
+    }
+
+    stage('Build & Push Docker Image') {
+      steps {
+        container('kaniko') {
+          sh '''
+            /kaniko/executor \
+              --context `pwd` \
+              --dockerfile `pwd`/Dockerfile \
+              --destination=$ECR_REGISTRY/$IMAGE_NAME:$IMAGE_TAG \
+              --cache=true \
+              --insecure \
+              --skip-tls-verify
+          '''
+        }
+      }
+    }
+
+    stage('Update Chart Tag in Git') {
+      steps {
+        container('git') {
+          withCredentials([usernamePassword(credentialsId: 'github-token', usernameVariable: 'GIT_USERNAME', passwordVariable: 'GIT_PAT')]) {
+            sh '''
+              REPO_PATH=$(git remote get-url origin | sed 's|https://github.com/||;s|\.git||')
+
+              git clone -b $INFRA_BRANCH \
+                https://$GIT_USERNAME:$GIT_PAT@github.com/$REPO_PATH.git infra
+
+              cd infra/$CHART_PATH
+
+              sed -i "s/tag: .*/tag: $IMAGE_TAG/" values.yaml
+
+              git config user.email "$COMMIT_EMAIL"
+              git config user.name "$COMMIT_NAME"
+
+              git add values.yaml
+              git commit -m "ci: update image tag to $IMAGE_TAG"
+              git push origin $INFRA_BRANCH
+            '''
+          }
+        }
+      }
+    }
+  }
+}
