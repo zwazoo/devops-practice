@@ -1,20 +1,41 @@
-# DevOps Lab
+# Django Application
 
-A collection of practical DevOps scripts, configurations, and automation tools.
+Dockerized Django web application with Nginx and PostgreSQL. Intended to be built and deployed via a CI/CD pipeline defined in the `Jenkinsfile`.
 
-## Topics
+## Local Development
 
-- Linux administration
-- Bash scripting
-- Docker and containerization
-- CI/CD pipelines
-- Infrastructure automation
+```bash
+cp .env.example .env   # fill in DB credentials
+docker-compose up --build
+```
 
-Each topic is organized into a separate Git branch.
+The application is available at **http://localhost**.
 
-## Branches
+## Structure
 
-| Branch     | Topic                                                                                    |
-| ---------- | ---------------------------------------------------------------------------------------- |
-| `lesson-3` | Linux Administration — Bash script to install Docker, Docker Compose, Python, and Django |
-| `lesson-4` | Docker — Dockerized Django + PostgreSQL + Nginx with Docker Compose                      |
+```
+.
+├── django/
+│   ├── Dockerfile
+│   ├── manage.py
+│   ├── requirements.txt
+│   └── mysite/
+├── nginx/
+│   └── default.conf
+├── docker-compose.yml
+├── Jenkinsfile         # CI pipeline: build → ECR push → update infra chart tag
+└── .env.example
+```
+
+## CI/CD
+
+The `Jenkinsfile` defines a Jenkins pipeline that runs inside the Kubernetes cluster:
+
+1. **Build & Push** — Kaniko builds the Docker image and pushes it to Amazon ECR with tag `v1.0.<BUILD_NUMBER>`
+2. **Update chart** — clones the infrastructure repository, updates the Helm chart image tag in `values.yaml`, and pushes the change
+
+Argo CD in the infrastructure repository picks up the tag change and rolls out the new image automatically.
+
+> Infrastructure code (Terraform, Helm charts, Argo CD config) lives in a separate repository.
+
+> **Note — single-repo branch strategy:** In this project, two branches of the same repository simulate a two-repo GitOps setup: `lesson-4` acts as the application repository and `lesson-8-9` acts as the infrastructure repository. In production, these would be separate repositories with separate access controls, credentials, and webhooks per team.
