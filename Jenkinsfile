@@ -95,7 +95,7 @@ spec:
         container('git') {
           withCredentials([usernamePassword(credentialsId: 'github-token', usernameVariable: 'GIT_USERNAME', passwordVariable: 'GIT_PAT')]) {
             sh '''
-              REPO_PATH=$(git remote get-url origin | sed 's|https://github.com/||;s|[.]git||')
+              REPO_PATH=$(echo "$GIT_URL" | sed 's|https://github.com/||;s|[.]git$||')
 
               git clone -b $INFRA_BRANCH \
                 https://$GIT_USERNAME:$GIT_PAT@github.com/$REPO_PATH.git infra
