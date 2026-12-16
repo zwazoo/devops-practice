@@ -9,6 +9,9 @@ metadata:
     some-label: jenkins-kaniko
 spec:
   serviceAccountName: jenkins-sa
+  volumes:
+    - name: docker-config
+      emptyDir: {}
   containers:
     - name: kaniko
       image: gcr.io/kaniko-project/executor:v1.16.0-debug
@@ -17,6 +20,9 @@ spec:
         - sleep
       args:
         - 99d
+      volumeMounts:
+        - name: docker-config
+          mountPath: /kaniko/.docker
     - name: git
       image: alpine/git
       command:
@@ -29,6 +35,9 @@ spec:
         - sleep
       args:
         - 99d
+      volumeMounts:
+        - name: docker-config
+          mountPath: /docker-config
 """
     }
   }
@@ -56,6 +65,12 @@ spec:
             ).trim()
             env.ECR_REGISTRY = "${accountId}.dkr.ecr.${AWS_REGION}.amazonaws.com"
           }
+          sh '''
+            TOKEN=$(aws ecr get-login-password --region $AWS_REGION)
+            AUTH=$(printf 'AWS:%s' "$TOKEN" | base64 | tr -d '\n')
+            printf '{"auths":{"%s":{"auth":"%s"}}}' "$ECR_REGISTRY" "$AUTH" \
+              > /docker-config/config.json
+          '''
         }
       }
     }
@@ -69,7 +84,6 @@ spec:
               --dockerfile `pwd`/django/Dockerfile \
               --destination=$ECR_REGISTRY/$IMAGE_NAME:$IMAGE_TAG \
               --cache=true \
-              --insecure \
               --skip-tls-verify
           '''
         }
