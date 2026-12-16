@@ -18,7 +18,7 @@ resource "aws_eks_pod_identity_association" "ebs_csi" {
 resource "aws_eks_addon" "ebs_csi_driver" {
   cluster_name                = aws_eks_cluster.this.name
   addon_name                  = "aws-ebs-csi-driver"
-  addon_version               = "v1.41.0-eksbuild.1"
+  addon_version               = "v1.69.0-eksbuild.1"
   resolve_conflicts_on_update = "PRESERVE"
   depends_on = [aws_eks_pod_identity_association.ebs_csi]
 }
