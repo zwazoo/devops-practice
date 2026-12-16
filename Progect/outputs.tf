@@ -51,16 +51,6 @@ output "eks_node_role_arn" {
   value       = module.eks.node_role_arn
 }
 
-output "oidc_provider_arn" {
-  description = "ARN of the OIDC provider for IRSA"
-  value       = module.eks.oidc_provider_arn
-}
-
-output "oidc_provider_url" {
-  description = "URL of the OIDC provider for IRSA"
-  value       = module.eks.oidc_provider_url
-}
-
 output "kubeconfig_command" {
   description = "Command to configure kubectl"
   value       = "aws eks update-kubeconfig --region us-east-1 --name ${module.eks.cluster_name}"
