@@ -33,8 +33,8 @@ Developer push
     │   ├── s3-backend/    # S3 bucket + DynamoDB for Terraform state
     │   ├── vpc/           # VPC, subnets, IGW, NAT Gateway, route tables
     │   ├── ecr/           # Elastic Container Registry
-    │   ├── eks/           # EKS cluster, node group, EBS CSI driver, OIDC
-    │   ├── jenkins/       # Jenkins via Helm: StorageClass, ServiceAccount, IRSA, JCasC
+    │   ├── eks/           # EKS cluster, node group, EBS CSI driver, Pod Identity
+    │   ├── jenkins/       # Jenkins via Helm: StorageClass, ServiceAccount, Pod Identity, JCasC
     │   └── argo_cd/       # Argo CD via Helm + Application + Repository secrets
     │       └── charts/    # Helm chart that creates Argo CD Application CRDs
     └── charts/
@@ -66,12 +66,16 @@ terraform init -migrate-state
 
 Terraform cannot create IAM roles in this account. Create them in the AWS Console before `terraform apply`:
 
-| Role                               | Trust               | Required Policies                                                                         |
-| ---------------------------------- | ------------------- | ----------------------------------------------------------------------------------------- |
-| `focc-eks-cluster-role-devops-lab` | `eks.amazonaws.com` | `AmazonEKSClusterPolicy`                                                                  |
-| `focc-eks-node-role-devops-lab`    | `ec2.amazonaws.com` | `AmazonEKSWorkerNodePolicy`, `AmazonEKS_CNI_Policy`, `AmazonEC2ContainerRegistryReadOnly` |
+| Role                                 | Trust / Use case         | Required Policies                                                                         |
+| ------------------------------------ | ------------------------ | ----------------------------------------------------------------------------------------- |
+| `focc-eks-cluster-role-devops-lab`   | EKS → EKS                | `AmazonEKSClusterPolicy`                                                                  |
+| `focc-eks-node-role-devops-lab`      | EC2                      | `AmazonEKSWorkerNodePolicy`, `AmazonEKS_CNI_Policy`, `AmazonEC2ContainerRegistryReadOnly` |
+| `focc-devops-lab-eks-ebs-csi`        | EKS → EKS - Pod Identity | `AmazonEBSCSIDriverPolicy`                                                                |
+| `focc-devops-lab-eks-jenkins-kaniko` | EKS → EKS - Pod Identity | `AmazonEC2ContainerRegistryPowerUser`                                                     |
 
-Both roles require the `Foundations-of-Cloud-Computing-lab-scope` permissions boundary.
+All roles require the `Foundations-of-Cloud-Computing-lab-scope` permissions boundary.
+
+> **Note:** `iam:CreateOpenIDConnectProvider` is blocked in this account. IRSA is replaced by **EKS Pod Identity** — no OIDC provider needed. Terraform creates Pod Identity associations automatically; IAM roles are created manually.
 
 ## Step 3 — Apply Core Infrastructure
 
