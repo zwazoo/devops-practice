@@ -152,11 +152,21 @@ terraform output eks_cluster_name     # cluster name
 # Get Jenkins LoadBalancer URL
 kubectl get svc -n jenkins jenkins
 
+# Get admin password
+kubectl get secret jenkins -n jenkins \
+  -o jsonpath='{.data.jenkins-admin-password}' | base64 -d && echo
+
 # Open in browser: http://<EXTERNAL-IP>
-# Login: admin / <password from values.yaml>
+# Login: admin / <password from above>
 ```
 
-Trigger the `seed-job` manually on first run — it creates the `django-docker` pipeline. After that, every push to main triggers it automatically.
+Trigger the `seed-job` manually on first run — it creates the `django-docker` pipeline:
+
+1. Open Jenkins UI → `seed-job` → **Build Now**
+2. If the build fails with *"script not yet approved"*, go to **Manage Jenkins → In-process Script Approval** and approve the pending script, then re-run
+3. After `seed-job` succeeds, the `django-docker` pipeline appears — run it via **Build Now**
+
+After that, every push to `lesson-4` triggers it automatically.
 
 The pipeline does:
 
