@@ -44,7 +44,7 @@ spec:
 
   environment {
     AWS_REGION   = "us-east-1"
-    IMAGE_NAME   = "app"
+    IMAGE_NAME   = "django-app"
     IMAGE_TAG    = "v1.0.${BUILD_NUMBER}"
 
     INFRA_BRANCH = "lesson-8-9"
