@@ -48,7 +48,7 @@ spec:
     IMAGE_TAG    = "v1.0.${BUILD_NUMBER}"
 
     INFRA_BRANCH = "lesson-8-9"
-    CHART_PATH   = "Progect/charts/django-app"
+    CHART_PATH   = "Project/charts/django-app"
 
     COMMIT_EMAIL = "jenkins@localhost"
     COMMIT_NAME  = "jenkins"
@@ -84,7 +84,7 @@ spec:
               --dockerfile `pwd`/django/Dockerfile \
               --destination=$ECR_REGISTRY/$IMAGE_NAME:$IMAGE_TAG \
               --cache=true \
-              --skip-tls-verify
+              --cache-repo=$ECR_REGISTRY/$IMAGE_NAME/cache
           '''
         }
       }
@@ -102,6 +102,7 @@ spec:
 
               cd infra/$CHART_PATH
 
+              sed -i "s|  repository:.*|  repository: $ECR_REGISTRY/$IMAGE_NAME|" values.yaml
               sed -i "s/tag: .*/tag: $IMAGE_TAG/" values.yaml
 
               git config user.email "$COMMIT_EMAIL"
