@@ -7,6 +7,8 @@ resource "aws_eks_pod_identity_association" "jenkins" {
   namespace       = "jenkins"
   service_account = "jenkins-sa"
   role_arn        = data.aws_iam_role.jenkins_kaniko.arn
+
+  depends_on = [kubernetes_service_account.jenkins_sa]
 }
 
 resource "kubernetes_storage_class_v1" "ebs_sc" {
@@ -31,7 +33,6 @@ resource "kubernetes_service_account" "jenkins_sa" {
     name      = "jenkins-sa"
     namespace = "jenkins"
   }
-  depends_on = [helm_release.jenkins]
 }
 
 resource "helm_release" "jenkins" {
@@ -47,6 +48,12 @@ resource "helm_release" "jenkins" {
     file("${path.module}/values.yaml")
   ]
 
-  # StorageClass must exist first, otherwise the Jenkins PVC stays Pending
-  depends_on = [kubernetes_storage_class_v1.ebs_sc]
+  # The ServiceAccount (values.yaml has create: false), its Pod Identity association, and the
+  # StorageClass must all exist BEFORE the chart — otherwise the controller pod can't start
+  # (missing jenkins-sa) and the PVC stays Pending.
+  depends_on = [
+    kubernetes_storage_class_v1.ebs_sc,
+    kubernetes_service_account.jenkins_sa,
+    aws_eks_pod_identity_association.jenkins,
+  ]
 }

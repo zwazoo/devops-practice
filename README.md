@@ -246,14 +246,17 @@ The `django-app` Application should show **Synced / Healthy**. After Jenkins pus
 
 Resources billed hourly — destroy immediately after verification.
 
+# Let Terraform destroy the in-cluster Helm releases FIRST, while the cluster is still
+# reachable. Do NOT `helm uninstall` them manually — that orphans Terraform state, and the
+# kubernetes/helm providers then fail with 401 against the (soon) unreachable cluster.
 ```bash
-helm uninstall jenkins -n jenkins
-helm uninstall argo-cd -n argocd
-
-terraform destroy -target=module.rds   # DB depends on the VPC — destroy it first
+terraform destroy -target=module.argo_cd -target=module.jenkins
+terraform destroy -target=module.rds   # DB depends on the VPC — destroy it before the VPC
 terraform destroy -target=module.eks
 terraform destroy -target=module.vpc -target=module.ecr
-# Migrate state back to local (comment out backend.tf → terraform init -migrate-state)
-# Empty S3 bucket versions, then:
+
+# Finally the state backend:
+# comment out backend.tf → terraform init -migrate-state (state to local)
+# empty the versioned S3 bucket, then:
 terraform destroy
 ```
