@@ -25,22 +25,29 @@ data "aws_eks_cluster" "eks" {
   name = module.eks.cluster_name
 }
 
-data "aws_eks_cluster_auth" "eks" {
-  name = module.eks.cluster_name
-}
-
+# Authenticate via `aws eks get-token` (exec) instead of a static token data source.
+# A static data.aws_eks_cluster_auth token expires after ~15 min and breaks long-running
+# helm operations (e.g. Jenkins first boot); exec fetches a fresh token on every API call.
 provider "helm" {
   kubernetes {
     host                   = data.aws_eks_cluster.eks.endpoint
     cluster_ca_certificate = base64decode(data.aws_eks_cluster.eks.certificate_authority[0].data)
-    token                  = data.aws_eks_cluster_auth.eks.token
+    exec {
+      api_version = "client.authentication.k8s.io/v1beta1"
+      command     = "aws"
+      args        = ["eks", "get-token", "--cluster-name", module.eks.cluster_name, "--region", "us-east-1"]
+    }
   }
 }
 
 provider "kubernetes" {
   host                   = data.aws_eks_cluster.eks.endpoint
   cluster_ca_certificate = base64decode(data.aws_eks_cluster.eks.certificate_authority[0].data)
-  token                  = data.aws_eks_cluster_auth.eks.token
+  exec {
+    api_version = "client.authentication.k8s.io/v1beta1"
+    command     = "aws"
+    args        = ["eks", "get-token", "--cluster-name", module.eks.cluster_name, "--region", "us-east-1"]
+  }
 }
 
 # S3 bucket and DynamoDB table for storing Terraform state
