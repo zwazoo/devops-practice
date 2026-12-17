@@ -118,7 +118,7 @@ module "rds" {
 
   # --- RDS-only (applied when use_aurora = false) ---
   engine                     = "postgres"
-  engine_version             = "17.2"
+  engine_version             = "17.12"
   parameter_group_family_rds = "postgres17"
 
   # Common

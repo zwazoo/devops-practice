@@ -21,7 +21,7 @@ module "rds" {
 
   # Standard RDS
   engine                     = "postgres"
-  engine_version             = "17.2"
+  engine_version             = "17.12"
   parameter_group_family_rds = "postgres17"
 
   # Aurora (used when use_aurora = true)
@@ -100,7 +100,7 @@ instance_parameters = {}
 | HA for standard RDS       | `multi_az = true`                                                                        |
 | Tune engine parameters    | `parameters` (cluster-level) / `instance_parameters` (instance-level)                    |
 
-> Engine version and parameter-group family must match: `engine_version = "17.2"`
+> Engine version and parameter-group family must match: `engine_version = "17.12"`
 > → `parameter_group_family_rds = "postgres17"`.
 
 ## Variables
