@@ -48,7 +48,7 @@ spec:
     IMAGE_TAG    = "v1.0.${BUILD_NUMBER}"
 
     INFRA_BRANCH = "lesson-8-9"
-    CHART_PATH   = "Progect/charts/django-app"
+    CHART_PATH   = "Project/charts/django-app"
 
     COMMIT_EMAIL = "jenkins@localhost"
     COMMIT_NAME  = "jenkins"

@@ -25,7 +25,7 @@ Developer push
 .
 ├── Jenkinsfile        # CI pipeline definition (reference copy — operational version lives in the app repo, lesson-4 branch)
 ├── README.md
-└── Progect/
+└── Project/
     ├── main.tf        # AWS + Helm providers, all module connections
     ├── backend.tf     # S3 backend + DynamoDB state locking
     ├── outputs.tf     # Aggregated outputs
@@ -52,7 +52,7 @@ Developer push
 The S3 bucket does not exist yet on the first run.
 
 ```bash
-cd Progect
+cd Project
 
 # Comment out backend.tf contents, then:
 terraform init
@@ -82,7 +82,7 @@ All roles require the `Foundations-of-Cloud-Computing-lab-scope` permissions bou
 Apply VPC, ECR, and EKS first. Jenkins and Argo CD come after Step 5.
 
 ```bash
-cd Progect
+cd Project
 terraform apply -target=module.vpc -target=module.ecr -target=module.eks
 ```
 
@@ -146,7 +146,7 @@ kubectl create secret generic django-secret \
 ## Step 6 — Apply Jenkins and Argo CD
 
 ```bash
-cd Progect
+cd Project
 terraform apply
 ```
 
@@ -174,7 +174,7 @@ kubectl get secret jenkins -n jenkins \
 Trigger the `seed-job` manually on first run — it creates the `django-docker` pipeline:
 
 1. Open Jenkins UI → `seed-job` → **Build Now**
-2. If the build fails with *"script not yet approved"*, go to **Manage Jenkins → In-process Script Approval** and approve the pending script, then re-run
+2. If the build fails with _"script not yet approved"_, go to **Manage Jenkins → In-process Script Approval** and approve the pending script, then re-run
 3. After `seed-job` succeeds, the `django-docker` pipeline appears — run it via **Build Now**
 
 After that, every push to `lesson-4` triggers it automatically.
@@ -183,7 +183,7 @@ The pipeline does:
 
 1. `Kaniko` builds the Docker image from `Dockerfile`
 2. Pushes to ECR with tag `v1.0.<BUILD_NUMBER>`
-3. `alpine/git` clones the infra repo (`lesson-8-9` branch), updates `Progect/charts/django-app/values.yaml` → `tag: v1.0.<BUILD_NUMBER>`, commits and pushes
+3. `alpine/git` clones the infra repo (`lesson-8-9` branch), updates `Project/charts/django-app/values.yaml` → `tag: v1.0.<BUILD_NUMBER>`, commits and pushes
 
 ## Step 8 — Verify Argo CD
 

@@ -9,7 +9,7 @@ applications:
     project: default
     source:
       repoURL: https://github.com/zwazoo/devops-practice.git
-      path: Progect/charts/django-app
+      path: Project/charts/django-app
       targetRevision: lesson-8-9
       helm:
         valueFiles:
