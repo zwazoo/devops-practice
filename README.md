@@ -2,7 +2,7 @@
 
 Full CI/CD pipeline for a Django application on Kubernetes. Terraform provisions the infrastructure (EKS, ECR, VPC). Jenkins builds and pushes Docker images to ECR and updates the Helm chart tag in Git. Argo CD watches the Git repository and automatically syncs the cluster state.
 
-> **Note — single-repo branch strategy:** This project uses two branches of the same repository to simulate a two-repo GitOps setup: `lesson-4` acts as the application repository (Dockerfile, app code, Jenkinsfile) and `lesson-8-9` acts as the infrastructure repository (Terraform, Helm chart). In production, these would be separate repositories with separate access controls, credentials, and webhooks per team.
+> **Two-repository GitOps setup:** Application code (Dockerfile, Jenkinsfile) lives in [django-app](https://github.com/zwazoo/django-app) (`main` branch). Infrastructure code (Terraform, Helm charts, Argo CD) lives in this repository (`lesson-8-9` branch).
 
 ## CI/CD Flow
 
@@ -23,7 +23,7 @@ Developer push
 
 ```
 .
-├── Jenkinsfile        # CI pipeline definition (reference copy — operational version lives in the app repo, lesson-4 branch)
+├── Jenkinsfile        # CI pipeline definition (reference copy — operational version lives in github.com/zwazoo/django-app)
 ├── README.md
 └── Project/
     ├── main.tf        # AWS + Helm providers, all module connections
@@ -177,7 +177,7 @@ Trigger the `seed-job` manually on first run — it creates the `django-docker` 
 2. If the build fails with _"script not yet approved"_, go to **Manage Jenkins → In-process Script Approval** and approve the pending script, then re-run
 3. After `seed-job` succeeds, the `django-docker` pipeline appears — run it via **Build Now**
 
-After that, every push to `lesson-4` triggers it automatically.
+After that, every push to `main` in the app repository triggers it automatically (Jenkins polls every 5 minutes).
 
 The pipeline does:
 

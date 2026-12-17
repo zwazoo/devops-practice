@@ -71,7 +71,7 @@ controller:
                       url('https://github.com/${GITHUB_USERNAME}/${GITHUB_REPO}.git')
                       credentials('github-token')
                     }
-                    branches('*/lesson-4')
+                    branches('*/main')
                   }
                 }
                 steps {
@@ -89,7 +89,7 @@ controller:
                                   url("https://github.com/${GITHUB_USERNAME}/${GITHUB_REPO}.git")
                                   credentials("github-token")
                                 }
-                                branches("*/lesson-4")
+                                branches("*/main")
                               }
                             }
                           }

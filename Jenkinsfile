@@ -47,6 +47,7 @@ spec:
     IMAGE_NAME   = "django-app"
     IMAGE_TAG    = "v1.0.${BUILD_NUMBER}"
 
+    INFRA_REPO   = "zwazoo/devops-practice"
     INFRA_BRANCH = "lesson-8-9"
     CHART_PATH   = "Project/charts/django-app"
 
@@ -95,10 +96,8 @@ spec:
         container('git') {
           withCredentials([usernamePassword(credentialsId: 'github-token', usernameVariable: 'GIT_USERNAME', passwordVariable: 'GIT_PAT')]) {
             sh '''
-              REPO_PATH=$(echo "$GIT_URL" | sed 's|https://github.com/||;s|[.]git$||')
-
               git clone -b $INFRA_BRANCH \
-                https://$GIT_USERNAME:$GIT_PAT@github.com/$REPO_PATH.git infra
+                https://$GIT_USERNAME:$GIT_PAT@github.com/$INFRA_REPO.git infra
 
               cd infra/$CHART_PATH
 
