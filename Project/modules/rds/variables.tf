@@ -26,13 +26,13 @@ variable "password" {
 }
 
 variable "instance_class" {
-  description = "Compute/memory class for the DB instance(s), e.g. db.t3.micro, db.t3.medium, db.r6g.large"
+  description = "Compute/memory class for the DB instance(s), e.g. db.t3.micro, db.t3.medium, db.r6g.large. Aurora requires at least db.t3.medium (t3.micro is not supported)"
   type        = string
   default     = "db.t3.micro"
 }
 
 variable "backup_retention_period" {
-  description = "Number of days to retain automated backups (0 disables backups)"
+  description = "Days to retain automated backups. Standard RDS: 0 disables backups; Aurora requires at least 1"
   type        = number
   default     = 7
 }
