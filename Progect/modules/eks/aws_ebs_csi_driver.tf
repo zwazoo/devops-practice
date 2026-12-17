@@ -20,5 +20,5 @@ resource "aws_eks_addon" "ebs_csi_driver" {
   addon_name                  = "aws-ebs-csi-driver"
   addon_version               = "v1.69.0-eksbuild.1"
   resolve_conflicts_on_update = "PRESERVE"
-  depends_on = [aws_eks_pod_identity_association.ebs_csi]
+  depends_on                  = [aws_eks_pod_identity_association.ebs_csi]
 }

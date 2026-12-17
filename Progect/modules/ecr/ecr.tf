@@ -14,10 +14,22 @@ resource "aws_ecr_repository" "this" {
   }
 }
 
-resource "aws_ecr_repository_policy" "this" {
-  repository = aws_ecr_repository.this.name
+resource "aws_ecr_repository" "cache" {
+  name                 = "${var.ecr_name}/cache"
+  image_tag_mutability = "MUTABLE"
 
-  policy = jsonencode({
+  image_scanning_configuration {
+    scan_on_push = false
+  }
+
+  tags = {
+    Name        = "${var.ecr_name}/cache"
+    Environment = "devops-lab"
+  }
+}
+
+locals {
+  ecr_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
       {
@@ -40,4 +52,14 @@ resource "aws_ecr_repository_policy" "this" {
       }
     ]
   })
+}
+
+resource "aws_ecr_repository_policy" "cache" {
+  repository = aws_ecr_repository.cache.name
+  policy     = local.ecr_policy
+}
+
+resource "aws_ecr_repository_policy" "this" {
+  repository = aws_ecr_repository.this.name
+  policy     = local.ecr_policy
 }

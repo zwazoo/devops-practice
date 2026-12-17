@@ -132,6 +132,17 @@ kubectl label secret argocd-github-repo \
   -n argocd
 ```
 
+### Django application
+
+The Helm chart deploys Postgres alongside Django (same namespace). Both need credentials from a Kubernetes Secret that must exist before Argo CD syncs for the first time:
+
+```bash
+kubectl create secret generic django-secret \
+  --from-literal=POSTGRES_USER=django \
+  --from-literal=POSTGRES_PASSWORD=YOUR_DB_PASSWORD \
+  -n default
+```
+
 ## Step 6 — Apply Jenkins and Argo CD
 
 ```bash

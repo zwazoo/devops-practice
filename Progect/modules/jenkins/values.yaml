@@ -17,11 +17,6 @@ controller:
       cpu: "250m"
       memory: "512Mi"
 
-  persistentVolume:
-    enabled: true
-    storageClass: "ebs-sc"
-    size: 10Gi
-
   installPlugins:
     - kubernetes:latest
     - workflow-aggregator:latest
@@ -32,10 +27,6 @@ controller:
     - docker-plugin:latest
     - docker-workflow:latest
     - job-dsl:latest
-
-  serviceAccount:
-     name: jenkins-sa
-     create: false
 
   # Inject GitHub credentials from a pre-created Kubernetes Secret.
   # Create the secret before terraform apply — see README Step 5.
@@ -87,6 +78,9 @@ controller:
                   dsl {
                     text('''
                       pipelineJob("django-docker") {
+                        triggers {
+                          scm("H/5 * * * *")
+                        }
                         definition {
                           cpsScm {
                             scm {
@@ -105,3 +99,14 @@ controller:
                   }
                 }
               }
+
+# Persistent volume for Jenkins home — top-level key (not under controller)
+persistence:
+  enabled: true
+  storageClass: "ebs-sc"
+  size: 10Gi
+
+# Service account — top-level key (not under controller)
+serviceAccount:
+  name: jenkins-sa
+  create: false

@@ -65,3 +65,10 @@ output "jenkins_release" {
 output "jenkins_namespace" {
   value = module.jenkins.jenkins_namespace
 }
+
+# Argo CD
+
+output "argocd_admin_password_cmd" {
+  description = "Command to retrieve Argo CD initial admin password"
+  value       = module.argo_cd.admin_password
+}

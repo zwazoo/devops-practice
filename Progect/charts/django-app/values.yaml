@@ -1,8 +1,7 @@
 replicaCount: 1
 
 image:
-  # Pass the real ECR URL at deploy time:
-  #   helm upgrade --install my-django ./charts/django-app --set image.repository=<ECR_URL>
+  # Set by Jenkins pipeline on each build — do not edit manually
   repository: ""
   tag: v1.0.9
   pullPolicy: IfNotPresent
@@ -35,9 +34,15 @@ config:
   POSTGRES_DB: django_db
 
 # Name of a pre-existing Kubernetes Secret with database credentials.
-# Create it before helm install:
-#   kubectl create secret generic <name> \
-#     --from-literal=POSTGRES_USER=... \
-#     --from-literal=POSTGRES_PASSWORD=...
+# Create before first Argo CD sync — see README Step 5:
+#   kubectl create secret generic django-secret \
+#     --from-literal=POSTGRES_USER=django \
+#     --from-literal=POSTGRES_PASSWORD=<password> \
+#     -n default
 existingSecret: django-secret
+
+# Postgres sidecar — deployed in the same namespace as django
+postgres:
+  enabled: true
+  image: postgres:14
 

@@ -1,3 +1,8 @@
+# Repository credentials are created manually via kubectl — see README Step 5.
+# The template in templates/repository.yaml renders entries from this list.
+# Leave empty when managing the secret outside of Helm.
+repositories: []
+
 applications:
   - name: django-app
     namespace: default
