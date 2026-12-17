@@ -41,8 +41,12 @@ resource "helm_release" "jenkins" {
   chart            = "jenkins"
   version          = "5.15.12"
   create_namespace = true
+  timeout          = 900 # Jenkins first boot (PVC provisioning + plugin install) often exceeds the 300s default
 
   values = [
     file("${path.module}/values.yaml")
   ]
+
+  # StorageClass must exist first, otherwise the Jenkins PVC stays Pending
+  depends_on = [kubernetes_storage_class_v1.ebs_sc]
 }
