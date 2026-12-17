@@ -2,7 +2,7 @@
 
 Full CI/CD pipeline for a Django application on Kubernetes. Terraform provisions the infrastructure (EKS, ECR, VPC). Jenkins builds and pushes Docker images to ECR and updates the Helm chart tag in Git. Argo CD watches the Git repository and automatically syncs the cluster state.
 
-> **Two-repository GitOps setup:** Application code (Dockerfile, Jenkinsfile) lives in [django-app](https://github.com/zwazoo/django-app) (`main` branch). Infrastructure code (Terraform, Helm charts, Argo CD) lives in this repository (`lesson-8-9` branch).
+> **Two-repository GitOps setup:** Application code (Dockerfile, Jenkinsfile) lives in [django-app](https://github.com/zwazoo/django-app) (`main` branch). Infrastructure code (Terraform, Helm charts, Argo CD) lives in this repository (`lesson-db-module` branch).
 
 ## CI/CD Flow
 
@@ -12,7 +12,7 @@ Developer push
       ▼
   Jenkins (EKS pod)
   ├── Kaniko: docker build → ECR push
-  └── Git container: update values.yaml tag → push to lesson-8-9
+  └── Git container: update values.yaml tag → push to lesson-db-module
       │
       ▼
   Argo CD (watches Git)
@@ -34,12 +34,37 @@ Developer push
     │   ├── vpc/           # VPC, subnets, IGW, NAT Gateway, route tables
     │   ├── ecr/           # Elastic Container Registry
     │   ├── eks/           # EKS cluster, node group, EBS CSI driver, Pod Identity
+    │   ├── rds/           # Reusable RDS / Aurora module (subnet group, SG, parameter group)
     │   ├── jenkins/       # Jenkins via Helm: StorageClass, ServiceAccount, Pod Identity, JCasC
     │   └── argo_cd/       # Argo CD via Helm + Application + Repository secrets
     │       └── charts/    # Helm chart that creates Argo CD Application CRDs
     └── charts/
         └── django-app/    # Django Helm chart (Deployment, Service, ConfigMap, HPA)
 ```
+
+## Database Module (RDS / Aurora)
+
+A reusable module provisions **either** a standard Amazon RDS instance **or** an
+Aurora cluster from the same code, switched by the `use_aurora` flag. It also
+creates a DB subnet group, security group, and parameter group.
+
+This managed database is the **Django application's database** — the in-cluster
+Postgres from the previous lesson is disabled (`postgres.enabled: false`). Django
+connects to it via the `POSTGRES_HOST` endpoint (wired in Step 6 below).
+
+The master password is never committed — pass it as an environment variable in
+CloudShell before applying (same pattern as the Kubernetes secrets above):
+
+```bash
+export TF_VAR_db_password='YOUR_DB_PASSWORD'
+
+terraform apply                      # standard RDS (default)
+terraform apply -var use_aurora=true # Aurora cluster
+```
+
+Database access is scoped to the VPC CIDR (`allowed_cidr_blocks`), not open to the internet.
+
+Full usage, variables, and outputs: [`Project/modules/rds/README.md`](Project/modules/rds/README.md).
 
 ## Prerequisites
 
@@ -134,7 +159,7 @@ kubectl label secret argocd-github-repo \
 
 ### Django application
 
-The Helm chart deploys Postgres alongside Django (same namespace). Both need credentials from a Kubernetes Secret that must exist before Argo CD syncs for the first time:
+Django connects to the managed **RDS / Aurora** database (the in-cluster Postgres is disabled). Create the credentials Secret before the first Argo CD sync — the values must match the RDS master user (`django`) and the same password you pass to Terraform via `TF_VAR_db_password`:
 
 ```bash
 kubectl create secret generic django-secret \
@@ -143,18 +168,35 @@ kubectl create secret generic django-secret \
   -n default
 ```
 
-## Step 6 — Apply Jenkins and Argo CD
+## Step 6 — Apply Jenkins, Argo CD and the Database
 
 ```bash
 cd Project
-terraform apply
+export TF_VAR_db_password='YOUR_DB_PASSWORD'   # same value as the django-secret
+terraform apply                                # add -var use_aurora=true for Aurora
 ```
 
-This deploys Jenkins (which reads the secret from Step 5) and Argo CD.
+This deploys Jenkins (which reads the secret from Step 5), Argo CD, and the RDS / Aurora database.
 
 ```bash
 terraform output ecr_repository_url   # ECR URL for image push
 terraform output eks_cluster_name     # cluster name
+terraform output db_endpoint          # database endpoint for Django
+```
+
+### Point Django at the database
+
+The database endpoint is only known after `apply`, so wire it into the Helm
+values that Argo CD reads (one-time manual step, like the secrets above):
+
+```bash
+# 1. Get the endpoint
+terraform output -raw db_endpoint
+
+# 2. Set it in Project/charts/django-app/values.yaml:
+#      config.POSTGRES_HOST: <endpoint from above>   # replaces REPLACE_WITH_RDS_ENDPOINT
+#
+# 3. Commit and push — Argo CD syncs Django against the managed database.
 ```
 
 ## Step 7 — Verify Jenkins
@@ -183,7 +225,7 @@ The pipeline does:
 
 1. `Kaniko` builds the Docker image from `Dockerfile`
 2. Pushes to ECR with tag `v1.0.<BUILD_NUMBER>`
-3. `alpine/git` clones the infra repo (`lesson-8-9` branch), updates `Project/charts/django-app/values.yaml` → `tag: v1.0.<BUILD_NUMBER>`, commits and pushes
+3. `alpine/git` clones the infra repo (`lesson-db-module` branch), updates `Project/charts/django-app/values.yaml` → `tag: v1.0.<BUILD_NUMBER>`, commits and pushes
 
 ## Step 8 — Verify Argo CD
 
@@ -208,6 +250,7 @@ Resources billed hourly — destroy immediately after verification.
 helm uninstall jenkins -n jenkins
 helm uninstall argo-cd -n argocd
 
+terraform destroy -target=module.rds   # DB depends on the VPC — destroy it first
 terraform destroy -target=module.eks
 terraform destroy -target=module.vpc -target=module.ecr
 # Migrate state back to local (comment out backend.tf → terraform init -migrate-state)

@@ -10,7 +10,7 @@ applications:
     source:
       repoURL: https://github.com/zwazoo/devops-practice.git
       path: Project/charts/django-app
-      targetRevision: lesson-8-9
+      targetRevision: lesson-db-module
       helm:
         valueFiles:
           - values.yaml

@@ -29,7 +29,8 @@ ingress:
 
 # Non-sensitive environment variables — stored in ConfigMap
 config:
-  POSTGRES_HOST: db
+  # Managed RDS/Aurora endpoint — set from `terraform output db_endpoint` after apply, then commit (Argo CD syncs it)
+  POSTGRES_HOST: REPLACE_WITH_RDS_ENDPOINT
   POSTGRES_PORT: 5432
   POSTGRES_DB: django_db
 
@@ -41,8 +42,9 @@ config:
 #     -n default
 existingSecret: django-secret
 
-# Postgres sidecar — deployed in the same namespace as django
+# In-cluster Postgres — disabled: the app now uses the managed RDS/Aurora database.
+# Set enabled: true only for a throwaway local DB (data is lost on pod restart).
 postgres:
-  enabled: true
+  enabled: false
   image: postgres:14
 

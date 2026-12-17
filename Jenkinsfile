@@ -48,7 +48,7 @@ spec:
     IMAGE_TAG    = "v1.0.${BUILD_NUMBER}"
 
     INFRA_REPO   = "zwazoo/devops-practice"
-    INFRA_BRANCH = "lesson-8-9"
+    INFRA_BRANCH = "lesson-db-module"
     CHART_PATH   = "Project/charts/django-app"
 
     COMMIT_EMAIL = "jenkins@localhost"

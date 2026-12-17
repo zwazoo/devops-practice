@@ -104,3 +104,47 @@ module "argo_cd" {
   }
 }
 
+module "rds" {
+  source = "./modules/rds"
+
+  name                  = "django-db"
+  use_aurora            = var.use_aurora
+  aurora_instance_count = 2
+
+  # --- Aurora-only (applied when use_aurora = true) ---
+  engine_cluster                = "aurora-postgresql"
+  engine_version_cluster        = "15.3"
+  parameter_group_family_aurora = "aurora-postgresql15"
+
+  # --- RDS-only (applied when use_aurora = false) ---
+  engine                     = "postgres"
+  engine_version             = "17.2"
+  parameter_group_family_rds = "postgres17"
+
+  # Common
+  instance_class          = "db.t3.medium"
+  allocated_storage       = 20
+  db_name                 = "django_db"
+  username                = "django"
+  password                = var.db_password
+  subnet_private_ids      = module.vpc.private_subnet_ids
+  subnet_public_ids       = module.vpc.public_subnet_ids
+  publicly_accessible     = false
+  vpc_id                  = module.vpc.vpc_id
+  allowed_cidr_blocks     = ["10.0.0.0/16"] # VPC CIDR — DB reachable only from inside the VPC
+  multi_az                = true
+  backup_retention_period = 7
+  parameters = {
+    max_connections = "200"
+    log_statement   = "all"
+  }
+  instance_parameters = {
+    work_mem = "4096"
+  }
+
+  tags = {
+    Environment = "dev"
+    Project     = "django-app"
+  }
+}
+
