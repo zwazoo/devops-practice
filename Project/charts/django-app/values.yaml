@@ -2,8 +2,8 @@ replicaCount: 1
 
 image:
   # Set by Jenkins pipeline on each build — do not edit manually
-  repository: ""
-  tag: v1.0.9
+  repository: 703697786238.dkr.ecr.us-east-1.amazonaws.com/django-app
+  tag: v1.0.1
   pullPolicy: IfNotPresent
 
 service:
