@@ -194,10 +194,29 @@ values that Argo CD reads (one-time manual step, like the secrets above):
 terraform output -raw db_endpoint
 
 # 2. Set it in Project/charts/django-app/values.yaml:
-#      config.POSTGRES_HOST: <endpoint from above>   # replaces REPLACE_WITH_RDS_ENDPOINT
+#      config.POSTGRES_HOST: <endpoint from above>
 #
 # 3. Commit and push — Argo CD syncs Django against the managed database.
 ```
+
+**Why `POSTGRES_HOST` lives in Git.** The endpoint is a DNS name, **not a secret**:
+the database sits in private subnets with a VPC-scoped security group, and access
+still requires the credentials in `django-secret` (which are _not_ in Git). Argo CD
+reads the chart from Git, so the host has to be committed for a pure-GitOps sync.
+
+**Caveat — it is dynamic.** The endpoint changes on every RDS recreate
+(`destroy` → `apply`), so the committed value goes stale and must be updated.
+
+**Cleaner alternatives (future iteration, not required for this lab):**
+
+- A **Route53 private CNAME** (e.g. `db.devops-lab.internal` → RDS endpoint): Git
+  holds a stable name, Terraform updates the record. _(Route53 may be blocked in the
+  corporate lab account — verify first.)_
+- A **Terraform-managed `kubernetes_secret`** carrying host + port + db + user +
+  password from `module.rds.endpoint` and `var.db_password`: removes the manual
+  `kubectl` secret, the Git wiring, and any password-mismatch risk in one place
+  (values land in encrypted Terraform state, still never in Git). Requires the chart
+  to stop creating its own ConfigMap so Terraform and Argo CD don't fight over it.
 
 ## Step 7 — Verify Jenkins
 
@@ -246,9 +265,10 @@ The `django-app` Application should show **Synced / Healthy**. After Jenkins pus
 
 Resources billed hourly — destroy immediately after verification.
 
-# Let Terraform destroy the in-cluster Helm releases FIRST, while the cluster is still
-# reachable. Do NOT `helm uninstall` them manually — that orphans Terraform state, and the
-# kubernetes/helm providers then fail with 401 against the (soon) unreachable cluster.
+Let Terraform destroy the in-cluster Helm releases FIRST, while the cluster is still
+reachable. Do NOT `helm uninstall` them manually — that orphans Terraform state, and the
+kubernetes/helm providers then fail with 401 against the (soon) unreachable cluster.
+
 ```bash
 terraform destroy -target=module.argo_cd -target=module.jenkins
 terraform destroy -target=module.rds   # DB depends on the VPC — destroy it before the VPC

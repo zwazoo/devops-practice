@@ -29,8 +29,10 @@ ingress:
 
 # Non-sensitive environment variables — stored in ConfigMap
 config:
-  # Managed RDS/Aurora endpoint — set from `terraform output db_endpoint` after apply, then commit (Argo CD syncs it)
-  POSTGRES_HOST: REPLACE_WITH_RDS_ENDPOINT
+  # Managed RDS/Aurora endpoint from `terraform output -raw db_endpoint`.
+  # Not a secret (DB is private + credentials live in django-secret), but it is dynamic:
+  # update this after any RDS recreate. See README "Point Django at the database".
+  POSTGRES_HOST: django-db.cc1uu2i0yts2.us-east-1.rds.amazonaws.com
   POSTGRES_PORT: 5432
   POSTGRES_DB: django_db
 
