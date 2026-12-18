@@ -33,7 +33,7 @@ Developer push
     │   ├── s3-backend/    # S3 bucket + DynamoDB for Terraform state
     │   ├── vpc/           # VPC, subnets, IGW, NAT Gateway, route tables
     │   ├── ecr/           # Elastic Container Registry
-    │   ├── eks/           # EKS cluster, node group, EBS CSI driver, Pod Identity
+    │   ├── eks/           # EKS cluster, node group, EBS CSI driver, metrics-server, Pod Identity
     │   ├── rds/           # Reusable RDS / Aurora module (subnet group, SG, parameter group)
     │   ├── jenkins/       # Jenkins via Helm: StorageClass, ServiceAccount, Pod Identity, JCasC
     │   └── argo_cd/       # Argo CD via Helm + Application + Repository secrets
@@ -218,6 +218,20 @@ reads the chart from Git, so the host has to be committed for a pure-GitOps sync
   (values land in encrypted Terraform state, still never in Git). Requires the chart
   to stop creating its own ConfigMap so Terraform and Argo CD don't fight over it.
 
+### Database migrations
+
+The app connects to RDS but does not migrate on its own, so after the first deploy
+apply the schema manually:
+
+```bash
+kubectl exec deploy/django-app-django -n default -- python manage.py migrate
+kubectl exec deploy/django-app-django -n default -- python manage.py showmigrations   # [X] = applied
+```
+
+**Better (future):** run migrations automatically on each deploy — an `initContainer`
+in the Deployment (reuses the app image, simplest), or a one-off Kubernetes `Job`
+(runs once — preferred with multiple replicas). Both live in the Helm chart.
+
 ## Step 7 — Verify Jenkins
 
 ```bash
@@ -260,6 +274,20 @@ kubectl -n argocd get secret argocd-initial-admin-secret \
 Open the UI: **https://\<EXTERNAL-IP\>** — login with `admin` and the password above.
 
 The `django-app` Application should show **Synced / Healthy**. After Jenkins pushes a new tag, Argo CD detects the Git change and automatically rolls out the new image.
+
+## Step 9 — Verify the Application
+
+```bash
+kubectl get pods -n default                    # django-app-django 1/1 Running, no "db" pod
+kubectl get hpa -n default                     # cpu: X%/70% (not <unknown>)
+kubectl get svc -n default django-app-django   # EXTERNAL-IP → http://<IP>:8000
+```
+
+- Django pods run the image from ECR and connect to the **managed RDS** database
+  (the in-cluster Postgres is disabled). Confirm the DB connection with
+  `kubectl exec deploy/django-app-django -n default -- python manage.py showmigrations`.
+- HPA showing `cpu: <unknown>` means **metrics-server** is missing — it is installed
+  as an EKS managed addon in the `eks` module; re-run `terraform apply`.
 
 ## Teardown
 
