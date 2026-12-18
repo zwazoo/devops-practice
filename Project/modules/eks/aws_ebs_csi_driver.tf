@@ -22,3 +22,9 @@ resource "aws_eks_addon" "ebs_csi_driver" {
   resolve_conflicts_on_update = "PRESERVE"
   depends_on                  = [aws_eks_pod_identity_association.ebs_csi]
 }
+
+# metrics-server — supplies the pod/node CPU & memory metrics the HPA needs to scale
+resource "aws_eks_addon" "metrics_server" {
+  cluster_name = aws_eks_cluster.this.name
+  addon_name   = "metrics-server"
+}
