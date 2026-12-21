@@ -111,6 +111,15 @@ module "argo_cd" {
   }
 }
 
+module "monitoring" {
+  source    = "./modules/monitoring"
+  namespace = "monitoring"
+  providers = {
+    helm       = helm
+    kubernetes = kubernetes
+  }
+}
+
 module "rds" {
   source = "./modules/rds"
 

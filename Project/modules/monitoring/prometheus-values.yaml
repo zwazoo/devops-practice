@@ -1,0 +1,9 @@
+# Lab deployment: no persistent volumes. Metrics are ephemeral (the whole stack is
+# torn down after review), which also avoids any dependency on a default StorageClass.
+server:
+  persistentVolume:
+    enabled: false
+
+alertmanager:
+  persistence:
+    enabled: false

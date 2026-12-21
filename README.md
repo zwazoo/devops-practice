@@ -49,28 +49,30 @@ Developer push
 
 ## Notes on the repository structure
 
-The layout follows the project specification's tree, with a few deliberate,
-documented deviations (all confirmed acceptable as long as they are explained):
+The layout follows the required structure, with a few deliberate, documented
+deviations (all acceptable as long as they are explained):
 
 - **Django lives inside the repo (`Project/Django/`).** Earlier homeworks used a
   two-repository GitOps setup (a separate `django-app` repo); for the final project
   the application was migrated into this repo so the submission is self-contained
-  and matches the spec tree. The CI/CD model is now mono-repo (see the note on the
-  path filter above). `app/mysite/` keeps its original package name.
+  and matches the required structure. The CI/CD model is now mono-repo (see the note
+  on the path filter above). `app/mysite/` keeps its original package name.
 - **State bootstrap is a separate first step** (`modules/s3-backend`). The S3 bucket
   and DynamoDB lock table that hold the Terraform state cannot exist before the
   first `terraform apply`, so they are created first with the remote backend
   disabled, then the state is migrated into them (Step 1 below).
 - **Extra files in `modules/eks/`** (`aws_ebs_csi_driver.tf`, Pod Identity, the
-  metrics-server addon) are not in the spec tree. They are required for this account:
-  Pod Identity replaces IRSA for ECR push without static keys, and metrics-server
-  makes the HPA work.
+  metrics-server addon) are not in the required structure. They are required for this
+  account: Pod Identity replaces IRSA for ECR push without static keys, and
+  metrics-server makes the HPA work.
 - **`modules/argo_cd/argocd.tf`** is named after what it contains (the Argo CD Helm
-  release). The spec tree's `jenkins.tf` name under `argo_cd/` is a copy-paste in the
-  spec; the file name does not affect behavior.
-- **Monitoring** (Prometheus + Grafana) is deployed into the `monitoring` namespace.
-  The spec tree lists no `modules/monitoring/`; the deployment method is documented
-  in the monitoring section below.
+  release), rather than the `jenkins.tf` name the required structure shows under
+  `argo_cd/`. The file name does not affect behavior.
+- **Monitoring** (Prometheus + Grafana) is deployed into the `monitoring` namespace
+  via a dedicated `modules/monitoring/` Helm module (two `helm_release`s, consistent
+  with the `jenkins/` and `argo_cd/` modules). The required structure lists no
+  `modules/monitoring/`, but a module, a `kube-prometheus-stack` release, or inline
+  resources are all valid. See Step 10 below.
 
 ## Database Module (RDS / Aurora)
 
@@ -193,14 +195,21 @@ kubectl label secret argocd-github-repo \
 
 ### Django application
 
-Django connects to the managed **RDS / Aurora** database (the in-cluster Postgres is disabled). Create the credentials Secret before the first Argo CD sync — the values must match the RDS master user (`django`) and the same password you pass to Terraform via `TF_VAR_db_password`:
+Django connects to the managed **RDS / Aurora** database (the in-cluster Postgres is disabled). Create the credentials Secret before the first Argo CD sync — the values must match the RDS master user (`django`) and the same password you pass to Terraform via `TF_VAR_db_password`. The Secret also carries Django's `SECRET_KEY` (read from the environment in `settings.py`, never committed):
 
 ```bash
+# Generate a fresh Django SECRET_KEY (works in CloudShell):
+DJANGO_SECRET_KEY=$(openssl rand -base64 50)
+
 kubectl create secret generic django-secret \
   --from-literal=POSTGRES_USER=django \
   --from-literal=POSTGRES_PASSWORD=YOUR_DB_PASSWORD \
+  --from-literal=DJANGO_SECRET_KEY="$DJANGO_SECRET_KEY" \
   -n default
 ```
+
+> The Deployment injects every key of `django-secret` as an env var (`envFrom.secretRef`),
+> so `DJANGO_SECRET_KEY` reaches the app automatically — no chart change needed.
 
 ## Step 6 — Apply Jenkins, Argo CD and the Database
 
@@ -323,6 +332,43 @@ kubectl get svc -n default django-app-django   # EXTERNAL-IP → http://<IP>:800
 - HPA showing `cpu: <unknown>` means **metrics-server** is missing — it is installed
   as an EKS managed addon in the `eks` module; re-run `terraform apply`.
 
+## Step 10 — Verify Monitoring (Prometheus + Grafana)
+
+The `monitoring` module deploys Prometheus and Grafana (via Helm) into the
+`monitoring` namespace as part of `terraform apply`. Grafana already has Prometheus
+wired as its data source and a couple of dashboards pre-loaded — no manual UI setup.
+
+```bash
+kubectl get all -n monitoring   # prometheus-server, prometheus-alertmanager,
+                                # prometheus-node-exporter, grafana, ... all Running
+```
+
+**Prometheus** — check that targets are being scraped:
+
+```bash
+kubectl port-forward svc/prometheus-server 9090:80 -n monitoring
+# open http://localhost:9090  →  Status → Target health  (targets should be UP)
+```
+
+**Grafana** — view the dashboards:
+
+```bash
+# Retrieve the auto-generated admin password (nothing is stored in code):
+kubectl get secret -n monitoring grafana -o jsonpath="{.data.admin-password}" | base64 --decode; echo
+
+kubectl port-forward svc/grafana 3000:80 -n monitoring
+# open http://localhost:3000  →  login admin / <password above>
+# Dashboards → "Node Exporter Full" / "Kubernetes cluster monitoring" show live metrics
+```
+
+Terraform also prints these commands as outputs (`grafana_port_forward_cmd`,
+`prometheus_port_forward_cmd`, `grafana_admin_password_cmd`).
+
+> The service names (`prometheus-server`, `grafana`) and port-forward commands match
+> the required structure. Dashboards are downloaded from grafana.com at pod startup
+> (EKS nodes reach the internet via the NAT gateway); if a download fails, import IDs
+> **1860** and **315** from the Grafana UI instead.
+
 ## Teardown
 
 Resources billed hourly — destroy immediately after verification.
@@ -332,7 +378,7 @@ reachable. Do NOT `helm uninstall` them manually — that orphans Terraform stat
 kubernetes/helm providers then fail with 401 against the (soon) unreachable cluster.
 
 ```bash
-terraform destroy -target=module.argo_cd -target=module.jenkins
+terraform destroy -target=module.argo_cd -target=module.jenkins -target=module.monitoring
 terraform destroy -target=module.rds   # DB depends on the VPC — destroy it before the VPC
 terraform destroy -target=module.eks
 terraform destroy -target=module.vpc -target=module.ecr

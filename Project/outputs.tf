@@ -73,6 +73,28 @@ output "argocd_admin_password_cmd" {
   value       = module.argo_cd.admin_password
 }
 
+# Monitoring (Prometheus + Grafana)
+
+output "monitoring_namespace" {
+  description = "Namespace the monitoring stack runs in"
+  value       = module.monitoring.namespace
+}
+
+output "grafana_admin_password_cmd" {
+  description = "Command to retrieve the Grafana admin password"
+  value       = module.monitoring.grafana_admin_password_cmd
+}
+
+output "grafana_port_forward_cmd" {
+  description = "Port-forward command to open Grafana"
+  value       = module.monitoring.grafana_port_forward_cmd
+}
+
+output "prometheus_port_forward_cmd" {
+  description = "Port-forward command to open Prometheus"
+  value       = module.monitoring.prometheus_port_forward_cmd
+}
+
 # RDS / Aurora
 
 output "db_endpoint" {
