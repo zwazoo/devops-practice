@@ -3,6 +3,7 @@ data "aws_caller_identity" "current" {}
 resource "aws_ecr_repository" "this" {
   name                 = var.ecr_name
   image_tag_mutability = "MUTABLE"
+  force_delete         = true # lab: allow `terraform destroy` to remove the repo even with images/cache
 
   image_scanning_configuration {
     scan_on_push = var.scan_on_push
@@ -17,6 +18,7 @@ resource "aws_ecr_repository" "this" {
 resource "aws_ecr_repository" "cache" {
   name                 = "${var.ecr_name}/cache"
   image_tag_mutability = "MUTABLE"
+  force_delete         = true # lab: allow `terraform destroy` to remove the repo even with images/cache
 
   image_scanning_configuration {
     scan_on_push = false

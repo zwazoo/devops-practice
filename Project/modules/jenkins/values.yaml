@@ -3,7 +3,7 @@ controller:
     username: admin
     password: ""  # set via --set controller.admin.password=... or Jenkins secret
 
-  serviceType: LoadBalancer
+  serviceType: ClusterIP
   servicePort: 80
   service:
     port: 80

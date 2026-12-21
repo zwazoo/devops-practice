@@ -277,15 +277,17 @@ in the Deployment (reuses the app image, simplest), or a one-off Kubernetes `Job
 
 ## Step 7 — Verify Jenkins
 
-```bash
-# Get Jenkins LoadBalancer URL
-kubectl get svc -n jenkins jenkins
+Jenkins runs as a **ClusterIP** service (no public exposure) — reach it with port-forward:
 
+```bash
 # Get admin password
 kubectl get secret jenkins -n jenkins \
   -o jsonpath='{.data.jenkins-admin-password}' | base64 -d && echo
 
-# Open in browser: http://<EXTERNAL-IP>
+# Port-forward the UI
+kubectl port-forward svc/jenkins 8080:80 -n jenkins
+
+# Open in browser: http://localhost:8080
 # Login: admin / <password from above>
 ```
 
@@ -305,16 +307,18 @@ The pipeline does:
 
 ## Step 8 — Verify Argo CD
 
-```bash
-# Get Argo CD LoadBalancer URL
-kubectl get svc -n argocd argo-cd-argocd-server
+Argo CD server also runs as **ClusterIP** — reach it with port-forward:
 
+```bash
 # Get initial admin password
 kubectl -n argocd get secret argocd-initial-admin-secret \
-  -o jsonpath="{.data.password}" | base64 -d
+  -o jsonpath="{.data.password}" | base64 -d && echo
+
+# Port-forward the UI
+kubectl port-forward svc/argo-cd-argocd-server 8081:443 -n argocd
 ```
 
-Open the UI: **https://\<EXTERNAL-IP\>** — login with `admin` and the password above.
+Open the UI: **https://localhost:8081** — login with `admin` and the password above.
 
 The `django-app` Application should show **Synced / Healthy**. After Jenkins pushes a new tag, Argo CD detects the Git change and automatically rolls out the new image.
 
@@ -331,6 +335,26 @@ kubectl get svc -n default django-app-django   # EXTERNAL-IP → http://<IP>:800
   `kubectl exec deploy/django-app-django -n default -- python manage.py showmigrations`.
 - HPA showing `cpu: <unknown>` means **metrics-server** is missing — it is installed
   as an EKS managed addon in the `eks` module; re-run `terraform apply`.
+
+### Demonstrate autoscaling under load
+
+The HPA scales the Deployment between `minReplicas: 2` and `maxReplicas: 6` at 70% CPU.
+Drive CPU up and watch it add pods.
+
+```bash
+# Terminal 1 — watch the HPA and replica count react:
+kubectl get hpa -n default -w
+
+# Terminal 2 — generate load from inside the cluster against the app service
+# (port 8000). Run it a minute or two; start a second copy if CPU climbs slowly:
+kubectl run load-gen -n default --rm -it --restart=Never --image=busybox -- \
+  /bin/sh -c "while true; do wget -q -O- http://django-app-django:8000/ >/dev/null; done"
+```
+
+As CPU crosses 70% the `REPLICAS` column climbs toward 6 (`kubectl get pods -n default`
+shows the new pods). Stop the load (Ctrl-C — the `--rm` pod is removed) and the HPA
+scales back down to 2 after its cooldown (a few minutes). Capture this as evidence of
+the autoscaling criterion.
 
 ## Step 10 — Verify Monitoring (Prometheus + Grafana)
 
