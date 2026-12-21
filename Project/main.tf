@@ -120,8 +120,8 @@ module "rds" {
 
   # --- Aurora-only (applied when use_aurora = true) ---
   engine_cluster                = "aurora-postgresql"
-  engine_version_cluster        = "15.3"
-  parameter_group_family_aurora = "aurora-postgresql15"
+  engine_version_cluster        = "17.12"
+  parameter_group_family_aurora = "aurora-postgresql17"
 
   # --- RDS-only (applied when use_aurora = false) ---
   engine                     = "postgres"
@@ -139,7 +139,7 @@ module "rds" {
   publicly_accessible     = false
   vpc_id                  = module.vpc.vpc_id
   allowed_cidr_blocks     = ["10.0.0.0/16"] # VPC CIDR — DB reachable only from inside the VPC
-  multi_az                = true
+  multi_az                = true            # standard RDS only — Aurora is multi-AZ by design and ignores this
   backup_retention_period = 7
   parameters = {
     max_connections = "200"

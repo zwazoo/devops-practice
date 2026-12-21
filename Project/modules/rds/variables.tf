@@ -100,9 +100,9 @@ variable "engine" {
 }
 
 variable "engine_version" {
-  description = "Engine version for the standard RDS instance, e.g. 17.2 for PostgreSQL"
+  description = "Engine version for the standard RDS instance, e.g. 17.12 for PostgreSQL"
   type        = string
-  default     = "15.7" # keep in sync with parameter_group_family_rds (postgres15)
+  default     = "17.12" # keep in sync with parameter_group_family_rds (postgres17)
 }
 
 variable "allocated_storage" {
@@ -114,7 +114,7 @@ variable "allocated_storage" {
 variable "parameter_group_family_rds" {
   description = "Parameter group family for the standard RDS engine, e.g. postgres17, mysql8.0"
   type        = string
-  default     = "postgres15"
+  default     = "postgres17"
 }
 
 variable "engine_cluster" {
@@ -124,9 +124,9 @@ variable "engine_cluster" {
 }
 
 variable "engine_version_cluster" {
-  description = "Aurora engine version, e.g. 15.3 (must be a version Aurora officially supports)"
+  description = "Aurora engine version, e.g. 17.12 (must be a version Aurora officially supports)"
   type        = string
-  default     = "15.3"
+  default     = "17.12"
 }
 
 variable "aurora_instance_count" {
@@ -141,9 +141,9 @@ variable "aurora_instance_count" {
 }
 
 variable "parameter_group_family_aurora" {
-  description = "Aurora parameter group family, must match the engine version, e.g. aurora-postgresql15"
+  description = "Aurora parameter group family, must match the engine version, e.g. aurora-postgresql17"
   type        = string
-  default     = "aurora-postgresql15"
+  default     = "aurora-postgresql17"
 }
 
 variable "parameters" {

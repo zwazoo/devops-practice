@@ -26,8 +26,8 @@ module "rds" {
 
   # Aurora (used when use_aurora = true)
   engine_cluster                = "aurora-postgresql"
-  engine_version_cluster        = "15.3"
-  parameter_group_family_aurora = "aurora-postgresql15"
+  engine_version_cluster        = "17.12"
+  parameter_group_family_aurora = "aurora-postgresql17"
   aurora_instance_count         = 2
 
   # Common
@@ -125,13 +125,13 @@ instance_parameters = {}
 | `db_port`                       | `number`       | `5432`                             | DB port (5432 Postgres, 3306 MySQL/MariaDB) — used by the SG and the instance    |
 | `multi_az`                      | `bool`         | `false`                            | Multi-AZ standby for standard RDS                                                |
 | `engine`                        | `string`       | `postgres`                         | Standard RDS engine                                                              |
-| `engine_version`                | `string`       | `15.7`                             | Standard RDS engine version                                                      |
+| `engine_version`                | `string`       | `17.12`                            | Standard RDS engine version                                                      |
 | `allocated_storage`             | `number`       | `20`                               | Storage in GB (RDS only)                                                         |
-| `parameter_group_family_rds`    | `string`       | `postgres15`                       | RDS parameter group family                                                       |
+| `parameter_group_family_rds`    | `string`       | `postgres17`                       | RDS parameter group family                                                       |
 | `engine_cluster`                | `string`       | `aurora-postgresql`                | Aurora engine                                                                    |
-| `engine_version_cluster`        | `string`       | `15.3`                             | Aurora engine version                                                            |
+| `engine_version_cluster`        | `string`       | `17.12`                             | Aurora engine version                                                            |
 | `aurora_instance_count`         | `number`       | `2`                                | Total Aurora instances (1 writer + readers)                                      |
-| `parameter_group_family_aurora` | `string`       | `aurora-postgresql15`              | Aurora parameter group family                                                    |
+| `parameter_group_family_aurora` | `string`       | `aurora-postgresql17`              | Aurora parameter group family                                                    |
 | `parameters`                    | `map(string)`  | `max_connections`, `log_statement` | Cluster-level engine parameters                                                  |
 | `instance_parameters`           | `map(string)`  | `work_mem`                         | Instance-level engine parameters (separate group for Aurora)                     |
 
