@@ -41,8 +41,9 @@ Developer push
     │   ├── eks/           # EKS cluster, node group, EBS CSI driver, metrics-server, Pod Identity
     │   ├── rds/           # Reusable RDS / Aurora module (subnet group, SG, parameter group)
     │   ├── jenkins/       # Jenkins via Helm: StorageClass, ServiceAccount, Pod Identity, JCasC
-    │   └── argo_cd/       # Argo CD via Helm + Application + Repository secrets
-    │       └── charts/    # Helm chart that creates Argo CD Application CRDs
+    │   ├── argo_cd/       # Argo CD via Helm + Application + Repository secrets
+    │   │   └── charts/    # Helm chart that creates Argo CD Application CRDs
+    │   └── monitoring/    # Prometheus + Grafana via Helm (datasource + dashboards as code)
     └── charts/
         └── django-app/    # Django Helm chart (Deployment, Service, ConfigMap, HPA)
 ```
@@ -211,7 +212,7 @@ kubectl create secret generic django-secret \
 > The Deployment injects every key of `django-secret` as an env var (`envFrom.secretRef`),
 > so `DJANGO_SECRET_KEY` reaches the app automatically — no chart change needed.
 
-## Step 6 — Apply Jenkins, Argo CD and the Database
+## Step 6 — Apply Jenkins, Argo CD, Monitoring and the Database
 
 ```bash
 cd Project
@@ -219,7 +220,7 @@ export TF_VAR_db_password='YOUR_DB_PASSWORD'   # same value as the django-secret
 terraform apply                                # add -var use_aurora=true for Aurora
 ```
 
-This deploys Jenkins (which reads the secret from Step 5), Argo CD, and the RDS / Aurora database.
+This deploys Jenkins (which reads the secret from Step 5), Argo CD, the Prometheus + Grafana monitoring stack, and the RDS / Aurora database.
 
 ```bash
 terraform output ecr_repository_url   # ECR URL for image push
@@ -304,6 +305,12 @@ The pipeline does:
 1. `Kaniko` builds the Docker image from `Project/Django/Dockerfile` (context `Project/Django/app`)
 2. Pushes to ECR with tag `v1.0.<BUILD_NUMBER>`
 3. `alpine/git` clones this repo (`final-project` branch), updates `Project/charts/django-app/values.yaml` → `tag: v1.0.<BUILD_NUMBER>`, commits and pushes
+
+> **Reproducing in another account/repo:** several values are specific to this
+> environment — `INFRA_REPO` in `Project/Django/Jenkinsfile`, the `repo` key of the
+> `jenkins-github-creds` Secret, `repoURL`/`targetRevision` in the Argo CD chart, the
+> state bucket in `backend.tf`, and the `focc-*` IAM role names. Change these to match
+> your own GitHub repo, AWS account and IAM roles before deploying.
 
 ## Step 8 — Verify Argo CD
 
@@ -397,7 +404,18 @@ Terraform also prints these commands as outputs (`grafana_port_forward_cmd`,
 
 Resources billed hourly — destroy immediately after verification.
 
-Let Terraform destroy the in-cluster Helm releases FIRST, while the cluster is still
+The Django **Service is a LoadBalancer** created by Argo CD (not by Terraform), so it has
+its own AWS ELB that Terraform doesn't track. Remove it first — otherwise the orphaned ELB
+keeps ENIs in the subnets and blocks the VPC from being destroyed:
+
+```bash
+# Delete the Argo CD app so it cascades to the Django Service (and its ELB):
+kubectl delete application django-app -n argocd --ignore-not-found
+# Belt-and-braces — make sure the LoadBalancer Service is gone:
+kubectl delete svc django-app-django -n default --ignore-not-found
+```
+
+Then let Terraform destroy the in-cluster Helm releases FIRST, while the cluster is still
 reachable. Do NOT `helm uninstall` them manually — that orphans Terraform state, and the
 kubernetes/helm providers then fail with 401 against the (soon) unreachable cluster.
 
