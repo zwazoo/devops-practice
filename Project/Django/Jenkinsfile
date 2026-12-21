@@ -48,7 +48,7 @@ spec:
     IMAGE_TAG    = "v1.0.${BUILD_NUMBER}"
 
     INFRA_REPO   = "zwazoo/devops-practice"
-    INFRA_BRANCH = "lesson-db-module"
+    INFRA_BRANCH = "final-project"
     CHART_PATH   = "Project/charts/django-app"
 
     COMMIT_EMAIL = "jenkins@localhost"
@@ -81,8 +81,8 @@ spec:
         container('kaniko') {
           sh '''
             /kaniko/executor \
-              --context `pwd`/django \
-              --dockerfile `pwd`/django/Dockerfile \
+              --context `pwd`/Project/Django/app \
+              --dockerfile `pwd`/Project/Django/Dockerfile \
               --destination=$ECR_REGISTRY/$IMAGE_NAME:$IMAGE_TAG \
               --cache=true \
               --cache-repo=$ECR_REGISTRY/$IMAGE_NAME/cache

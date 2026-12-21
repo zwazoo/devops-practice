@@ -71,7 +71,7 @@ controller:
                       url('https://github.com/${GITHUB_USERNAME}/${GITHUB_REPO}.git')
                       credentials('github-token')
                     }
-                    branches('*/main')
+                    branches('*/final-project')
                   }
                 }
                 steps {
@@ -89,9 +89,16 @@ controller:
                                   url("https://github.com/${GITHUB_USERNAME}/${GITHUB_REPO}.git")
                                   credentials("github-token")
                                 }
-                                branches("*/main")
+                                branches("*/final-project")
+                                extensions {
+                                  pathRestriction {
+                                    includedRegions("Project/Django/.*")
+                                    excludedRegions("")
+                                  }
+                                }
                               }
                             }
+                            scriptPath("Project/Django/Jenkinsfile")
                           }
                         }
                       }

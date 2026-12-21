@@ -2,7 +2,7 @@
 
 Full CI/CD pipeline for a Django application on Kubernetes. Terraform provisions the infrastructure (EKS, ECR, VPC). Jenkins builds and pushes Docker images to ECR and updates the Helm chart tag in Git. Argo CD watches the Git repository and automatically syncs the cluster state.
 
-> **Two-repository GitOps setup:** Application code (Dockerfile, Jenkinsfile) lives in [django-app](https://github.com/zwazoo/django-app) (`main` branch). Infrastructure code (Terraform, Helm charts, Argo CD) lives in this repository (`lesson-db-module` branch).
+> **Mono-repository layout (`final-project` branch):** Everything lives in this repository — the Django application (`Project/Django/`), the Terraform infrastructure, the Helm charts and the Argo CD configuration. Jenkins builds the app from `Project/Django/` and commits the new image tag back into the Helm chart in this same repo. A path filter (`includedRegions: Project/Django/.*`) stops that tag-bump commit from re-triggering a build (see [Notes on the repository structure](#notes-on-the-repository-structure)).
 
 ## CI/CD Flow
 
@@ -12,7 +12,7 @@ Developer push
       ▼
   Jenkins (EKS pod)
   ├── Kaniko: docker build → ECR push
-  └── Git container: update values.yaml tag → push to lesson-db-module
+  └── Git container: update values.yaml tag → push to final-project
       │
       ▼
   Argo CD (watches Git)
@@ -23,12 +23,17 @@ Developer push
 
 ```
 .
-├── Jenkinsfile        # CI pipeline definition (reference copy — operational version lives in github.com/zwazoo/django-app)
 ├── README.md
 └── Project/
     ├── main.tf        # AWS + Helm providers, all module connections
     ├── backend.tf     # S3 backend + DynamoDB state locking
     ├── outputs.tf     # Aggregated outputs
+    ├── Django/           # Django application (migrated in from the former app repo)
+    │   ├── app/          # Django project: manage.py, requirements.txt, mysite/
+    │   ├── Dockerfile    # image build (build context = app/)
+    │   ├── Jenkinsfile   # CI pipeline definition (Jenkins reads it from here)
+    │   ├── docker-compose.yaml  # local development only (not part of the deployment)
+    │   └── README.md     # application-level docs (local dev, pipeline)
     ├── modules/
     │   ├── s3-backend/    # S3 bucket + DynamoDB for Terraform state
     │   ├── vpc/           # VPC, subnets, IGW, NAT Gateway, route tables
@@ -41,6 +46,31 @@ Developer push
     └── charts/
         └── django-app/    # Django Helm chart (Deployment, Service, ConfigMap, HPA)
 ```
+
+## Notes on the repository structure
+
+The layout follows the project specification's tree, with a few deliberate,
+documented deviations (all confirmed acceptable as long as they are explained):
+
+- **Django lives inside the repo (`Project/Django/`).** Earlier homeworks used a
+  two-repository GitOps setup (a separate `django-app` repo); for the final project
+  the application was migrated into this repo so the submission is self-contained
+  and matches the spec tree. The CI/CD model is now mono-repo (see the note on the
+  path filter above). `app/mysite/` keeps its original package name.
+- **State bootstrap is a separate first step** (`modules/s3-backend`). The S3 bucket
+  and DynamoDB lock table that hold the Terraform state cannot exist before the
+  first `terraform apply`, so they are created first with the remote backend
+  disabled, then the state is migrated into them (Step 1 below).
+- **Extra files in `modules/eks/`** (`aws_ebs_csi_driver.tf`, Pod Identity, the
+  metrics-server addon) are not in the spec tree. They are required for this account:
+  Pod Identity replaces IRSA for ECR push without static keys, and metrics-server
+  makes the HPA work.
+- **`modules/argo_cd/argocd.tf`** is named after what it contains (the Argo CD Helm
+  release). The spec tree's `jenkins.tf` name under `argo_cd/` is a copy-paste in the
+  spec; the file name does not affect behavior.
+- **Monitoring** (Prometheus + Grafana) is deployed into the `monitoring` namespace.
+  The spec tree lists no `modules/monitoring/`; the deployment method is documented
+  in the monitoring section below.
 
 ## Database Module (RDS / Aurora)
 
@@ -134,9 +164,13 @@ kubectl create namespace jenkins
 kubectl create secret generic jenkins-github-creds \
   --from-literal=username=YOUR_GITHUB_USERNAME \
   --from-literal=pat=YOUR_GITHUB_PAT \
-  --from-literal=repo=YOUR_REPO_NAME \
+  --from-literal=repo=devops-practice \
   -n jenkins
 ```
+
+> `repo` is **this** repository (`devops-practice`), not a separate app repo —
+> Jenkins now builds the Django app and reads its `Jenkinsfile` from
+> `Project/Django/` on the `final-project` branch.
 
 ### Argo CD
 
@@ -252,13 +286,13 @@ Trigger the `seed-job` manually on first run — it creates the `django-docker` 
 2. If the build fails with _"script not yet approved"_, go to **Manage Jenkins → In-process Script Approval** and approve the pending script, then re-run
 3. After `seed-job` succeeds, the `django-docker` pipeline appears — run it via **Build Now**
 
-After that, every push to `main` in the app repository triggers it automatically (Jenkins polls every 5 minutes).
+After that, every push under `Project/Django/` on the `final-project` branch triggers it automatically (Jenkins polls every 5 minutes). Commits that touch only the Helm chart — such as the tag bump below — are ignored by the path filter, so the pipeline does not loop.
 
 The pipeline does:
 
-1. `Kaniko` builds the Docker image from `Dockerfile`
+1. `Kaniko` builds the Docker image from `Project/Django/Dockerfile` (context `Project/Django/app`)
 2. Pushes to ECR with tag `v1.0.<BUILD_NUMBER>`
-3. `alpine/git` clones the infra repo (`lesson-db-module` branch), updates `Project/charts/django-app/values.yaml` → `tag: v1.0.<BUILD_NUMBER>`, commits and pushes
+3. `alpine/git` clones this repo (`final-project` branch), updates `Project/charts/django-app/values.yaml` → `tag: v1.0.<BUILD_NUMBER>`, commits and pushes
 
 ## Step 8 — Verify Argo CD
 

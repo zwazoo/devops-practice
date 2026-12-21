@@ -1,5 +1,7 @@
-# Environment
+# Environment — ignore .env and all variants at any level, keep the example
 .env
+.env.*
+!.env.example
 
 .vscode/
 .DS_Store
@@ -11,7 +13,7 @@ __pycache__/
 *.pyo
 
 # Django
-django/db.sqlite3
+*.sqlite3
 
 # Virtual env
 venv/
