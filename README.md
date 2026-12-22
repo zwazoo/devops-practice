@@ -276,6 +276,14 @@ kubectl exec deploy/django-app-django -n default -- python manage.py showmigrati
 in the Deployment (reuses the app image, simplest), or a one-off Kubernetes `Job`
 (runs once — preferred with multiple replicas). Both live in the Helm chart.
 
+> **Accessing the web UIs from AWS CloudShell.** The services below are `ClusterIP`
+> and are meant to be reached with `kubectl port-forward` — which works when `kubectl`
+> runs on your own machine (browser and port-forward share `localhost`). **AWS CloudShell
+> has no web preview**, so a port-forward there isn't reachable from the browser. When
+> deploying from CloudShell, temporarily expose a service instead:
+> `kubectl patch svc <name> -n <ns> -p '{"spec":{"type":"LoadBalancer"}}'`, open its
+> `EXTERNAL-IP`, and it is removed again at teardown. The committed code stays `ClusterIP`.
+
 ## Step 7 — Verify Jenkins
 
 Jenkins runs as a **ClusterIP** service (no public exposure) — reach it with port-forward:
