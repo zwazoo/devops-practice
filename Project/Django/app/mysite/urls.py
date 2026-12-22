@@ -16,7 +16,14 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
+from django.http import HttpResponse
+
+
+def version(request):
+    return HttpResponse("django-app v2 — automatic CI/CD works!\n")
+
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('version/', version),
 ]
