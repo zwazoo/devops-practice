@@ -30,8 +30,8 @@ Project/Django/
 ```bash
 cd Project/Django
 
-# 1. Create a .env file (ignored by git) with the local DB credentials
-#    and a Django SECRET_KEY:
+# 1. Create a .env file (ignored by git) with the local DB credentials,
+#    a Django SECRET_KEY and DEBUG enabled for development:
 cat > .env <<EOF
 POSTGRES_DB=django_db
 POSTGRES_USER=django
@@ -39,7 +39,9 @@ POSTGRES_PASSWORD=change-me
 POSTGRES_HOST=db
 POSTGRES_PORT=5432
 DJANGO_SECRET_KEY=$(openssl rand -base64 50)
+DJANGO_DEBUG=True
 EOF
+# DJANGO_ALLOWED_HOSTS is optional locally — it defaults to localhost,127.0.0.1.
 
 # 2. Build and start (django builds from ../Dockerfile with context app/):
 docker compose up --build -d

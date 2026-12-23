@@ -35,6 +35,11 @@ config:
   POSTGRES_HOST: REPLACE_WITH_RDS_ENDPOINT # set from `terraform output -raw db_endpoint` (Step 6)
   POSTGRES_PORT: 5432
   POSTGRES_DB: django_db
+  # The app is public via LoadBalancer — DEBUG error pages would expose project internals.
+  DJANGO_DEBUG: "False"
+  # .elb.amazonaws.com — the LoadBalancer DNS name; django-app-django — the in-cluster
+  # Service (HPA load test); localhost — kubectl port-forward.
+  DJANGO_ALLOWED_HOSTS: ".elb.amazonaws.com,django-app-django,localhost,127.0.0.1"
 
 # Name of a pre-existing Kubernetes Secret with database credentials.
 # Create before first Argo CD sync — see README Step 5:

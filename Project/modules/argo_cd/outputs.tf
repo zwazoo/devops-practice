@@ -1,6 +1,6 @@
 output "argo_cd_server_service" {
   description = "Argo CD server service"
-  value       = "argo-cd.${var.namespace}.svc.cluster.local"
+  value       = "argo-cd-argocd-server.${var.namespace}.svc.cluster.local"
 }
 
 output "admin_password" {

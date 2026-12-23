@@ -4,6 +4,32 @@ Full CI/CD pipeline for a Django application on Kubernetes. Terraform provisions
 
 > **Mono-repository layout (`final-project` branch):** Everything lives in this repository — the Django application (`Project/Django/`), the Terraform infrastructure, the Helm charts and the Argo CD configuration. Jenkins builds the app from `Project/Django/` and commits the new image tag back into the Helm chart in this same repo. A path filter (`includedRegions: Project/Django/.*`) stops that tag-bump commit from re-triggering a build (see [Notes on the repository structure](#notes-on-the-repository-structure)).
 
+## AWS Infrastructure
+
+```
+                              Internet
+                                 │
+┌─ VPC devops-lab 10.0.0.0/16 ── us-east-1a / 1b / 1c ───────────────────────┐
+│                                │                                           │
+│                        Internet Gateway                                    │
+│                                │                                           │
+│  Public subnets  10.0.1.0/24, 10.0.2.0/24, 10.0.3.0/24                     │
+│    ├── NAT Gateway (Elastic IP) ── outbound internet for private subnets   │
+│    └── LoadBalancer (created by the django-app Service)                    │
+│                                │                                           │
+│  Private subnets 10.0.4.0/24, 10.0.5.0/24, 10.0.6.0/24                     │
+│    ├── EKS node group (worker nodes)                                       │
+│    │     ├── default:    Django pods (HPA 2–6)                             │
+│    │     ├── jenkins:    Jenkins + Kaniko agents ── push ──► ECR           │
+│    │     ├── argocd:     Argo CD ── pulls Git ── syncs Helm chart          │
+│    │     └── monitoring: Prometheus + Grafana                              │
+│    └── RDS PostgreSQL / Aurora (SG: port 5432 from VPC CIDR only)          │
+└────────────────────────────────────────────────────────────────────────────┘
+
+Outside the VPC: EKS control plane (managed by AWS), ECR repository django-app,
+S3 bucket + DynamoDB table (Terraform state and locking), IAM roles focc-* (Pod Identity).
+```
+
 ## CI/CD Flow
 
 ```
@@ -342,8 +368,13 @@ The `django-app` Application should show **Synced / Healthy**. After Jenkins pus
 ```bash
 kubectl get pods -n default                    # django-app-django 1/1 Running, no "db" pod
 kubectl get hpa -n default                     # cpu: X%/70% (not <unknown>)
-kubectl get svc -n default django-app-django   # EXTERNAL-IP → http://<IP>:8000
+kubectl get svc -n default django-app-django   # EXTERNAL-IP → http://<EXTERNAL-IP>/version/
 ```
+
+- The Service listens on **port 80** and forwards to the container's port 8000, so the
+  URL has no port. `DEBUG` is off in the cluster: `/` returns a plain 404 (no route there),
+  `/version/` and `/admin/` are the app's routes. Admin pages render without CSS, because
+  `runserver` does not serve static files when `DEBUG` is off.
 
 - Django pods run the image from ECR and connect to the **managed RDS** database
   (the in-cluster Postgres is disabled). Confirm the DB connection with
@@ -361,9 +392,9 @@ Drive CPU up and watch it add pods.
 kubectl get hpa -n default -w
 
 # Terminal 2 — generate load from inside the cluster against the app service
-# (port 8000). Run it a minute or two; start a second copy if CPU climbs slowly:
+# (port 80). Run it a minute or two; start a second copy if CPU climbs slowly:
 kubectl run load-gen -n default --rm -it --restart=Never --image=busybox -- \
-  /bin/sh -c "while true; do wget -q -O- http://django-app-django:8000/ >/dev/null; done"
+  /bin/sh -c "while true; do wget -q -O- http://django-app-django/version/ >/dev/null; done"
 ```
 
 As CPU crosses 70% the `REPLICAS` column climbs toward 6 (`kubectl get pods -n default`
